@@ -1,0 +1,13 @@
+{
+  "title": "Anqara jangi, 1402",
+  "scenes": [
+    { "id": "kirish",  "act": "",                 "text": "Ikki buyuk sarkarda. Bitta maydon. Biri taxtidan ayriladi." },
+    { "id": "yurish",  "act": "Aylanma yurish",   "text": "Yil bir ming to‘rt yuz ikkinchi. Amir Temur Qaysari va Qirshahar orqali aylanib o‘tib, Anqarani qamal qildi. Sulton Boyazid qo‘shinini ortga burishga majbur bo‘ldi." },
+    { "id": "suv",     "act": "Suvsiz dala",      "text": "Manbalarga ko‘ra, Temur Chubuq soyini burib, raqibini suvsiz qoldirdi." },
+    { "id": "saf",     "act": "Temur safi",       "text": "Uning o‘ng qanotida Mironshoh, chap qanotida Shohruh turardi. Safda jangovar fillar ham bor edi." },
+    { "id": "serb",    "act": "Uch zarba",        "text": "Jang boshlandi. Boyazidning serb otliqlari Temur safini uch bor yorib o‘tdi." },
+    { "id": "burilish","act": "Burilish nuqtasi", "text": "Ammo hal qiluvchi zarba ichkaridan keldi: qora tatarlar va Anado‘lu sipohiylari Temur tomoniga o‘tib ketdi." },
+    { "id": "tepa",    "act": "So‘nggi tepalik",  "text": "Boyazid uch mingga yaqin askari bilan tepalikda oxirigacha jang qildi. Qurshovda qoldi va asir tushdi." },
+    { "id": "yakun",   "act": "",                 "text": "Usmonlilar taxti uchun kurash esa o‘n bir yil davom etdi. Bitta jang butun davlat taqdirini o‘zgartirdi." }
+  ]
+}

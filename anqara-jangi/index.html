@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anqara jangi, 1402</title>
+  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<!-- Uslub va miniatyuralar: explainer-video 4.0.0, battle-map-tactics (Crazy Mei, MIT). -->
+<script type="module">
+import * as THREE from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { createPhysicalWorld } from "/core/runtime/physical-world.js";
+import { TAU, clamp, lerp, smoothstep as ease, createRng, noise2D } from "/core/runtime/motion.js";
+
+const { sin, cos, PI, abs, sqrt, exp, hypot, max, min } = Math;
+const [time, geo] = await Promise.all(["vaqt.json", "anadolu.json"].map(f => fetch(f).then(r => r.json())));
+await Promise.all([
+  ["Cinzel", "cinzel-latin-700-normal", 700], ["Cinzel", "cinzel-latin-900-normal", 900],
+  ["Montserrat", "montserrat-latin-800-normal", 800],
+  ["Alegreya", "alegreya-latin-700-normal", 700], ["Alegreya", "alegreya-latin-700-italic", 700, "italic"]
+].map(async ([name, file, weight, style = "normal"]) => {
+  document.fonts.add(await new FontFace(name, `url(fonts/${file}.woff2)`, { weight, style }).load());
+}));
+const caps = "Cinzel, serif", serif = "Alegreya, serif", sans = "Montserrat, sans-serif";
+
+// ---------------------------------------------------------------- vaqt
+// Barcha harakat diktor so'zlariga bog'langan: ovoz almashsa, sahna o'zi moslashadi.
+const S = Object.fromEntries(time.scenes.map(s => [s.id, s]));
+const at = (id, f) => lerp(S[id].start, S[id].end, f);
+function word(id, prefix) {
+  const k = time.scenes.findIndex(s => s.id === id);
+  const w = time.words.find(w => w.k === k && w.text.toLowerCase().startsWith(prefix));
+  if (!w) throw new Error(`so'z topilmadi: ${id}/${prefix}`);
+  return w.start;
+}
+const T = {
+  map0: S.yurish.start, map1: S.yurish.end,
+  timur: word("yurish", "amir"), qaysari: word("yurish", "qaysari"), qirshahar: word("yurish", "qirshahar"),
+  anqara: word("yurish", "anqarani"), boyazid: word("yurish", "sulton"), ortga: word("yurish", "ortga"),
+  soy: word("suv", "chubuq"), bur: word("suv", "burib"), suvsiz: word("suv", "suvsiz"),
+  miron: word("saf", "mironshoh"), shoh: word("saf", "shohruh"), fil: word("saf", "jangovar"),
+  jang: S.serb.start, serb: word("serb", "serb"), uch: word("serb", "uch"),
+  tatar: word("burilish", "qora"), sipohi: word("burilish", "anado‘lu"), otdi: word("burilish", "o‘tib"),
+  tepa: S.tepa.start, ming: word("tepa", "uch"), qurshov: word("tepa", "qurshovda"), asir: word("tepa", "asir"),
+  yakun: S.yakun.start, yil: word("yakun", "o‘n")
+};
+const charge0 = T.serb - 0.35, chargeLen = max(0.75, (S.serb.end - charge0) / 3);
+
+const stage = new ExplainerStage({
+  id: "anqara-jangi", title: "Anqara jangi, 1402", aspect: "9:16", duration: time.duration, fps: 30,
+  chapters: time.scenes.map(s => ({ start: s.start, end: s.end, title: s.act || s.id })),
+  events: [
+    { t: 0.05, sfx: "sub_drop", gain: 0.5 },
+    { t: T.map0 - 0.2, sfx: "paper_flip", gain: 0.5 }, { t: T.map0 + 0.6, sfx: "stamp", gain: 0.4 },
+    { t: T.qaysari, sfx: "marker", gain: 0.35 }, { t: T.qirshahar, sfx: "marker", gain: 0.35 },
+    { t: T.anqara, sfx: "stamp", gain: 0.45 }, { t: T.ortga, sfx: "whoosh", gain: 0.4 },
+    { t: T.map1 - 0.2, sfx: "paper_flip", gain: 0.45 },
+    { t: T.bur, sfx: "whoosh", gain: 0.45 },
+    { t: T.miron, sfx: "pop", gain: 0.35 }, { t: T.shoh, sfx: "pop", gain: 0.35 }, { t: T.fil, sfx: "sub_drop", gain: 0.35 },
+    { t: T.jang + 0.5, sfx: "sub_drop", gain: 0.55 },
+    ...[0, 1, 2].map(i => ({ t: charge0 + (i + 0.35) * chargeLen, sfx: "stamp", gain: 0.42 })),
+    { t: T.tatar - 1.5, sfx: "riser", gain: 0.3 },
+    { t: T.tatar + 0.1, sfx: "stamp", gain: 0.5 }, { t: T.sipohi + 0.1, sfx: "stamp", gain: 0.5 },
+    { t: T.tepa + 0.3, sfx: "whoosh", gain: 0.45 }, { t: T.asir, sfx: "sub_drop", gain: 0.6 },
+    { t: T.yil, sfx: "chime", gain: 0.35 }
+  ].sort((a, b) => a.t - b.t)
+});
+stage.meta.bgm = "docu_drone";
+stage.meta.lang = "uz";
+
+const world = createPhysicalWorld("desert-monument", { floor: false, fogDensity: 0, shadowSpan: 15, exposure: 1.04 });
+const { scene, camera, sun, hemi, rim } = world;
+sun.color.set("#fff1d9"); sun.intensity = 2.94;
+sun.shadow.normalBias = 0.009; sun.shadow.bias = -0.00016;
+scene.add(sun.target);
+hemi.color.set("#fffaf3"); hemi.groundColor.set("#c59e83"); hemi.intensity = 1.05;
+rim.position.set(12, 5, 5); rim.color.set("#d6ebff"); rim.intensity = 0.84;
+scene.environmentIntensity = 0.46;
+
+const sides = [-1, 1];
+const paper = "#fff1ce", gold = "#f8cb70", ink = "#382211";
+
+function layer(w, h = w) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return c.getContext("2d");
+}
+function colorMap(g) {
+  const map = new THREE.CanvasTexture(g.canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+function line(g, points, color, width, fill = false) {
+  g.beginPath();
+  points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  if (fill) { g.closePath(); g.fillStyle = color; g.fill(); }
+  else { g.strokeStyle = color; g.lineWidth = width; g.stroke(); }
+}
+function dot(g, x, y, r, color) {
+  g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+}
+
+// ---------------------------------------------------------------- relyef
+// Chubuq soyi jang maydonining o'ng chetida; so'nggi qarshilik tepaligi yuqorida.
+const HILL = { x: 0, z: -9.2, flat: 1.95, foot: 3.5, h: 1.05 };
+const DAM = 1.7;
+const channel = z => 7.75 + 0.34 * sin(z * 0.62 + 0.4) + 0.14 * cos(z * 1.45);
+const halfWidth = z => 0.42 + 0.07 * cos(1.3 * z) + 0.045 * sin(3.4 * z);
+// To'g'on ortidan suv ketadigan yangi o'zan va hovuz.
+const POND = { x: 11.2, z: 4.3, rx: 1.55, rz: 1.25 };
+const ditch = u => [lerp(channel(DAM) + 0.2, POND.x - 0.9, u), lerp(DAM + 0.35, POND.z - 0.35, u) + 0.32 * sin(u * PI)];
+const hills = [
+  [-11, -4, 2.6, 6, 1.7], [-10.4, 6, 2.6, 4, 1.35], [-8.5, -13, 4, 3, 1.75], [8.5, -14.5, 4.6, 3, 1.8],
+  [13.5, -4.5, 2.8, 5, 1.95], [14.5, 9, 3, 3, 1.5], [0, -18.5, 8, 3, 1.9], [-5, 14, 5, 3, 1.3], [7, 16, 4, 3, 1.3]
+];
+function height(x, z) {
+  const n = noise2D(x * 0.56, z * 0.56, 178), f = noise2D(x * 1.3, z * 1.3, 113);
+  let h = 0;
+  for (const [u, v, w, l, a] of hills) {
+    const dx = (x - u + 0.56 * n) / w, dz = (z - v + 0.48 * f) / l;
+    h += a * exp(-dx * dx - dz * dz);
+  }
+  const rise = ease(0.92, 1.3, max(abs(x) / 8.2, abs(z + 3) / 10.6));
+  h = rise * (h * (0.91 + 0.24 * n + 0.12 * f) + 0.07 * f + 0.12 * n);
+  h *= 1 - ease(3.4, 1.7, hypot((x - 10.4) / 1.15, (z - 3.6) / 1.1));
+  const r = hypot(x - HILL.x, (z - HILL.z) * 1.05) + 0.22 * n;
+  h = max(h, HILL.h * (1 - ease(HILL.flat, HILL.foot, r)));
+  const d = abs(x - channel(z)) - halfWidth(z);
+  return lerp(-0.135, h, ease(-0.13, 0.47, d));
+}
+
+const span = 60, divisions = 400;
+const ground = new THREE.PlaneGeometry(span, span, divisions, divisions).rotateX(-PI / 2);
+const verts = ground.attributes.position;
+for (let i = 0; i < verts.count; i++) verts.setY(i, height(verts.getX(i), verts.getZ(i)));
+ground.computeVertexNormals();
+
+function engrave(g) {
+  const { array } = ground.index;
+  const paths = [new Path2D(), new Path2D()];
+  function crossing(path, a, b, first, y) {
+    const f = (y - verts.getY(a)) / (verts.getY(b) - verts.getY(a));
+    const x = lerp(verts.getX(a), verts.getX(b), f), z = lerp(verts.getZ(a), verts.getZ(b), f);
+    if (first) path.moveTo(x, z); else path.lineTo(x, z);
+  }
+  for (let i = 0; i < array.length; i += 3) {
+    const a = array[i], b = array[i + 1], c = array[i + 2];
+    const u = verts.getY(a), v = verts.getY(b), w = verts.getY(c);
+    const low = max(1, Math.ceil(min(u, v, w) / 0.135)), high = Math.floor(max(u, v, w) / 0.135);
+    for (let k = low; k <= high; k++) {
+      const y = k * 0.135, path = paths[+(k % 4 === 0)];
+      const ab = (u < y) !== (v < y);
+      if (ab) crossing(path, a, b, true, y);
+      if ((v < y) !== (w < y)) crossing(path, b, c, !ab, y);
+      if ((w < y) !== (u < y)) crossing(path, c, a, false, y);
+    }
+  }
+  g.lineCap = "round";
+  paths.forEach((path, i) => {
+    g.lineWidth = i ? 0.03 : 0.018;
+    g.strokeStyle = i ? "#713f23a0" : "#7746276b";
+    g.stroke(path);
+  });
+}
+
+const strand = (side, pad, n = 1201) => Array.from({ length: n }, (_, i) => {
+  const z = (i / (n - 1) - 0.5) * 56;
+  return [channel(z) + side * (halfWidth(z) + pad + noise2D(2, z * 7) * 0.031), z];
+});
+function parchment() {
+  const rng = createRng(1402), small = layer(1024);
+  const img = small.createImageData(1024, 1024);
+  for (let i = 0; i < 1024 * 1024; i++) {
+    const x = ((i % 1024) / 1024 - 0.5) * span, z = ((i >> 10) / 1024 - 0.5) * span;
+    const wash = noise2D(x * 0.47, z * 0.47, 36);
+    const grain = wash * 12 + noise2D(x * 2.3, z * 2.3) * 8 + (rng() - 0.5) * 11;
+    const bank = abs(x - channel(z));
+    // Yozgi Anado'lu dashti: maysa faqat soy bo'yida va chetlarda.
+    const moss = ease(-0.1, 0.9, wash + 0.4 * sin(z * 0.81 + x * 0.54)) * (0.16 + 0.6 * ease(7, 14, hypot(x, z)))
+      + 0.6 * (1 - ease(0.45, 1.7, bank));
+    const h = max(0, height(x, z)), off = i * 4, t = grain - 10 * h;
+    img.data[off] = 231 + t - 63 * moss;
+    img.data[off + 1] = 205 + t - 33 * moss - 7 * h;
+    img.data[off + 2] = 157 + t - 43 * moss - 12 * h;
+    img.data[off + 3] = 255;
+  }
+  small.putImageData(img, 0, 0);
+  const g = layer(4096);
+  g.drawImage(small.canvas, 0, 0, 4096, 4096);
+  g.scale(4096 / span, 4096 / span);
+  g.translate(span / 2, span / 2);
+  g.save();
+  g.rotate(-0.39);
+  for (let row = -20; row < 20; row++) {
+    for (let x = -20; x < 20;) {
+      const w = 0.48 + rng() * 1.5, z = row * 0.84;
+      g.fillStyle = rng() < 0.5 ? "#7b59350c" : "#fff8c615";
+      g.fillRect(x, z, w, 0.8);
+      if (rng() < 0.22) {
+        g.fillStyle = "#61422b10";
+        for (let j = 0; j < 8; j++) g.fillRect(x, z + j * 0.1, w, 0.025);
+      }
+      x += w + 0.03;
+    }
+  }
+  g.restore();
+  for (let i = 0; i < 2; i++) {
+    g.beginPath();
+    g.moveTo(-18, i ? 8 : -5);
+    g.bezierCurveTo(-3, i ? 6 : -1, 3, i ? -5 : 2, i ? 3.6 : 6.4, i ? -26 : 20);
+    g.strokeStyle = "#72431b45"; g.lineWidth = 0.11; g.stroke();
+    g.strokeStyle = "#efd6a3"; g.lineWidth = 0.078; g.stroke();
+  }
+  engrave(g);
+  for (let i = 0; i < 13000; i++) {
+    const x = rng() * 32 - 16, z = rng() * 42 - 24, h = height(x, z);
+    if (h < 0.16 || abs(channel(z) - x) < 0.75) continue;
+    const dx = h - height(x + 0.13, z), dz = h - height(x, z + 0.13);
+    if (hypot(dx, dz) < 0.044) continue;
+    line(g, [[x, z], [x + dx * 1.6, z + dz * 1.6]], i % 3 ? "#593b2031" : "#fff2b657", 0.014);
+  }
+  // Quruq o'zan shu yerda chizilgan, suv esa alohida qatlam: u qurib ketadi.
+  for (const [pad, color] of [[0.18, "#6c502c6d"], [0.156, "#f3dca6"], [0.08, "#bb945f"], [0.03, "#8d6539"], [-0.05, "#a98455"], [-0.2, "#94703f"]])
+    line(g, [...strand(1, pad), ...strand(-1, pad).reverse()], color, 0, true);
+  for (let i = 0; i < 2600; i++) {
+    const z = rng() * 52 - 26, dx = (rng() - 0.5) * 1.7, a = rng() * TAU, r = 0.05 + rng() * 0.12;
+    const x = channel(z) + dx * halfWidth(z);
+    line(g, [[x, z], [x + r * cos(a), z + r * sin(a)], [x + r * cos(a) + 0.06, z + r * sin(a) + 0.08]], i % 3 ? "#4b2c147a" : "#e7c98c80", 0.013);
+  }
+  for (let i = 0; i < 26000; i++) {
+    const x = (rng() - 0.5) * 38, z = (rng() - 0.5) * 48;
+    g.fillStyle = i % 2 ? "#542e1226" : "#fffbd64c";
+    g.fillRect(x, z, 0.018 + rng() ** 4 * 0.15, 0.016 + rng() * 0.02);
+  }
+  return colorMap(g);
+}
+const land = new THREE.Mesh(ground, new THREE.MeshLambertMaterial({ map: parchment(), toneMapped: false }));
+land.receiveShadow = true;
+scene.add(land);
+
+// Suv lentalari: har bir ko'ndalang kesimning shaffofligi vaqtga bog'liq.
+function waterTexture() {
+  const g = layer(256, 1024), rng = createRng(88);
+  const c = g.createLinearGradient(0, 0, 256, 0);
+  for (const [s, k] of [[0, "#285b63"], [0.07, "#a1ccba"], [0.16, "#5ca6a5"], [0.34, "#378389"], [0.66, "#337781"], [0.84, "#5ca6a5"], [0.93, "#a1ccba"], [1, "#285b63"]]) c.addColorStop(s, k);
+  g.fillStyle = c; g.fillRect(0, 0, 256, 1024);
+  for (let i = 0; i < 420; i++) {
+    const x = 18 + rng() * 220, y = rng() * 1024, l = 20 + rng() * 90;
+    for (const o of [0, -1024]) line(g, [[x, y + o], [x + 4 * sin(i), y + o + l / 2], [x, y + o + l]], i % 3 ? "#d7ffeb8c" : "#18454b80", 1.6 + rng());
+  }
+  const map = colorMap(g);
+  map.wrapT = THREE.RepeatWrapping;
+  return map;
+}
+const waterMap = waterTexture();
+function ribbon(n, path) {
+  const pos = [], uv = [], idx = [], col = new Float32Array((n + 1) * 8).fill(1);
+  let run = 0, prev;
+  for (let i = 0; i <= n; i++) {
+    const { x, z, nx, nz, w, y } = path(i / n);
+    if (prev) run += hypot(x - prev[0], z - prev[1]);
+    prev = [x, z];
+    pos.push(x - nx * w, y, z - nz * w, x + nx * w, y, z + nz * w);
+    uv.push(0, run / 5, 1, run / 5);
+    if (i < n) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const b = new THREE.BufferGeometry();
+  b.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  b.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  b.setAttribute("color", new THREE.BufferAttribute(col, 4));
+  b.setIndex(idx);
+  const mesh = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ map: waterMap, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+  mesh.renderOrder = 1;
+  scene.add(mesh);
+  return (f) => {
+    for (let i = 0; i <= n; i++) col[i * 8 + 3] = col[i * 8 + 7] = f(i / n);
+    b.attributes.color.needsUpdate = true;
+  };
+}
+const zAt = u => lerp(27, -27, u);
+const setStream = ribbon(400, u => ({ x: channel(zAt(u)), z: zAt(u), nx: 1, nz: 0, w: halfWidth(zAt(u)) + 0.01, y: -0.075 }));
+const setDitch = ribbon(40, u => {
+  const [x, z] = ditch(u), [x2, z2] = ditch(u + 0.01), l = hypot(x2 - x, z2 - z);
+  return { x, z, nx: (z2 - z) / l, nz: -(x2 - x) / l, w: 0.3 + 0.12 * u, y: 0.035 };
+});
+const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-PI / 2),
+  new THREE.MeshBasicMaterial({ map: (() => {
+    const g = layer(256), c = g.createRadialGradient(128, 128, 20, 128, 128, 128);
+    c.addColorStop(0, "#337781"); c.addColorStop(0.72, "#4f9c9d"); c.addColorStop(0.9, "#a1ccba"); c.addColorStop(1, "#28585f");
+    g.fillStyle = c; g.fillRect(0, 0, 256, 256);
+    return colorMap(g);
+  })(), transparent: true, toneMapped: false }));
+pond.position.set(POND.x, 0.045, POND.z);
+scene.add(pond);
+
+const box = new THREE.BoxGeometry(), oval = new THREE.IcosahedronGeometry(0.5, 1);
+const dummy = new THREE.Object3D();
+function matrix(x, y, z, w, h, d, pitch = 0, yaw = 0) {
+  dummy.position.set(x, y, z);
+  dummy.rotation.set(pitch, yaw, 0, "YXZ");
+  dummy.scale.set(w, h, d);
+  dummy.updateMatrix();
+  return dummy.matrix;
+}
+function batch(geometry, material, count, parent, moving = false) {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.castShadow = !material.transparent;
+  if (moving) { mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; }
+  parent.add(mesh);
+  return mesh;
+}
+// To'g'on: qoziqlar va xarsanglar, "burib" so'zida ko'tariladi.
+const dam = new THREE.Group();
+{
+  const rng = createRng(41);
+  const logs = batch(new THREE.CylinderGeometry(0.5, 0.55, 1, 8), new THREE.MeshLambertMaterial({ color: "#7a4a26" }), 11, dam);
+  for (let i = 0; i < 11; i++) logs.setMatrixAt(i, matrix((i - 5) * 0.125, 0.12 + rng() * 0.05, 0.05 * sin(i * 2), 0.14, 0.62 + rng() * 0.16, 0.14, 0.12 * (rng() - 0.5)));
+  const rocks = batch(new THREE.IcosahedronGeometry(0.5), new THREE.MeshLambertMaterial({ color: "#a08a6c", flatShading: true }), 16, dam);
+  for (let i = 0; i < 16; i++) { const r = 0.2 + rng() * 0.18; rocks.setMatrixAt(i, matrix((rng() - 0.5) * 1.5, 0.02, 0.18 + rng() * 0.22, r, r * 0.8, r, rng() * 3, rng() * 3)); }
+  dam.position.set(channel(DAM), 0, DAM);
+  scene.add(dam);
+}
+
+function groves() {
+  const rng = createRng(781), trees = [];
+  for (const [u, v, n] of [[-9, -5, 26], [-9.4, 3, 32], [-8.6, 8, 26], [-6.5, -14, 28], [6, -14, 26], [9.6, -3, 34], [9.8, -8, 28],
+    [9.4, 8.6, 26], [-5, 12.5, 30], [3, 13, 30], [12.6, 1, 22]]) {
+    for (let i = 0; i < n; i++) {
+      const a = rng() * TAU, r = sqrt(rng());
+      const x = u + r * 1.75 * cos(a), z = v + r * 1.2 * sin(a);
+      if ((abs(x) < 7.1 && abs(z + 2.5) < 10.8) || abs(channel(z) - x) < 0.72 || hypot(x - POND.x, z - POND.z) < 2.1) continue;
+      const w = 0.12 + rng() * 0.22;
+      trees.push([x, height(x, z), z, w]);
+    }
+  }
+  const crowns = batch(new THREE.IcosahedronGeometry(0.5), new THREE.MeshLambertMaterial({ toneMapped: false, flatShading: true }), trees.length * 4, scene);
+  const trunks = batch(box, new THREE.MeshLambertMaterial({ color: "#6c4726" }), trees.length, scene);
+  trees.forEach(([x, y, z, w], i) => {
+    const tint = new THREE.Color(["#808048", "#68733a", "#a09c59", "#4c603d"][i % 4]);
+    for (let j = 0; j < 4; j++) {
+      const a = i * 3.73 + j * TAU / 3, spread = j ? w * 0.27 : 0;
+      const r = w * (j ? 0.61 + rng() * 0.25 : 0.83), lift = j ? 0.33 + rng() * 0.22 : 0.72;
+      crowns.setMatrixAt(i * 4 + j, matrix(x + spread * cos(a), y + 0.06 + w * 1.13 * lift, z + spread * sin(a), r, r * 1.04, r, 0, a));
+      crowns.setColorAt(i * 4 + j, tint.clone().multiplyScalar(0.52 + lift * 0.86));
+    }
+    trunks.setMatrixAt(i, matrix(x, y + 0.04, z, 0.045, 0.18, 0.045));
+  });
+}
+groves();
+
+// ---------------------------------------------------------------- qo'shinlar
+// Temur: uch halqali tamg'a. Usmonlilar: hilol (shartli belgi).
+function device(g, red, x, y, r) {
+  g.save(); g.translate(x, y); g.scale(r, r);
+  if (red === "serb") {
+    g.fillStyle = "#fff6d9";
+    g.fillRect(-0.17, -0.85, 0.34, 1.7); g.fillRect(-0.85, -0.17, 1.7, 0.34);
+    for (const u of sides) for (const v of sides) dot(g, u * 0.5, v * 0.5, 0.13, gold);
+  } else if (red) {
+    g.fillStyle = "#fff6d9";
+    g.beginPath(); g.arc(-0.08, 0, 0.88, 0.62, -0.62); g.arc(0.2, 0, 0.69, -0.86, 0.86, true); g.fill();
+    dot(g, 0.42, 0, 0.2, gold);
+  } else {
+    g.strokeStyle = gold; g.lineWidth = 0.2;
+    for (const [u, v] of [[-0.45, -0.34], [0.45, -0.34], [0, 0.44]]) { g.beginPath(); g.arc(u, v, 0.33, 0, TAU); g.stroke(); }
+  }
+  g.restore();
+}
+function escutcheon(red) {
+  const position = [0, 0, 0.021], uv = [0.5, 0.5], indices = [], n = 16;
+  for (const [ringNo, r, z] of [[0, 0.85, 0.011], [1, 0.94, 0.014], [2, 1, 0]]) {
+    for (let j = 0; j < n; j++) {
+      const a = TAU * j / n;
+      position.push(0.5 * r * cos(a), 0.5 * r * sin(a), z);
+      uv.push(0.5 + 0.49 * r * cos(a), 0.5 + 0.49 * r * sin(a));
+      const i = 1 + n * ringNo + j, next = 1 + n * ringNo + (j + 1) % n;
+      if (!ringNo) indices.push(0, i, next);
+      else indices.push(i - n, i, next, i - n, next, next - n);
+    }
+  }
+  const b = new THREE.BufferGeometry();
+  b.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  b.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  b.setIndex(indices); b.computeVertexNormals();
+  return b;
+}
+function enamel(red) {
+  const g = layer(128);
+  dot(g, 64, 64, 60, red ? "#f4edd3" : "#ffce68");
+  const shade = g.createLinearGradient(0, 0, 128, 28);
+  shade.addColorStop(0, red ? "#6c0819" : "#0b2354");
+  shade.addColorStop(0.44, red ? "#e31c31" : "#2668c2");
+  shade.addColorStop(1, red ? "#950b1b" : "#102d78");
+  dot(g, 64, 64, 54, shade);
+  device(g, red, 64, 64, 42);
+  return new THREE.MeshLambertMaterial({ map: colorMap(g), toneMapped: false });
+}
+function plinth() {
+  const outline = new THREE.Shape();
+  [[-0.43, -0.5], [0.43, -0.5], [0.5, -0.41], [0.5, 0.41], [0.43, 0.5], [-0.43, 0.5], [-0.5, 0.41], [-0.5, -0.41]]
+    .forEach(([x, z], i) => i ? outline.lineTo(x, z) : outline.moveTo(x, z));
+  outline.closePath();
+  return new THREE.ExtrudeGeometry(outline, { steps: 1, depth: 0.55, bevelThickness: 0.225, bevelSize: 0.024, bevelSegments: 1 })
+    .rotateX(-PI / 2).center().scale(1 / 1.048, 1, 1 / 1.048);
+}
+function footprint() {
+  const g = layer(128);
+  g.filter = "blur(7px)"; g.fillStyle = "#301709"; g.fillRect(14, 15, 100, 98);
+  return new THREE.MeshBasicMaterial({ map: colorMap(g), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+}
+const army = new THREE.Group();
+scene.add(army);
+const std = (color, metalness) => new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness });
+const lam = color => new THREE.MeshLambertMaterial({ color });
+const brass = std("#efae48", 0.48), steel = std("#c5c9bf", 0.56);
+const dark = lam("#4a2620"), chestnut = lam("#83442c"), hide = lam("#8d8580"), hide2 = lam("#766e6a"), ivory = lam("#fff3d6"), timber = lam("#7a4a26");
+const tray = plinth(), penumbra = footprint();
+const sole = new THREE.PlaneGeometry().rotateX(-PI / 2);
+const dome = new THREE.SphereGeometry(0.5, 10, 7), brim = new THREE.CylinderGeometry(0.45, 0.5, 1, 10);
+
+// kind: jan (yangicharilar), serb, tatar, sip (Anado'lu sipohiylari), sul (chap qanot); core, miron, shoh, fil.
+const units = [];
+const add = (kind, i, row, o = {}) => units.push({ kind, i, row, ...o });
+for (let row = 0; row < 3; row++) for (let i = -2; i <= 2; i++) { add("jan", i, row, { red: true }); add("core", i, row); }
+for (let j = 0; j < 3; j++) {
+  for (let row = 0; row < 2; row++) {
+    add("serb", j, row, { red: true, cavalry: true });
+    add("sul", j, row, { red: true, cavalry: true });
+    add("miron", j, row, { cavalry: true });
+    add("shoh", j, row, { cavalry: true });
+  }
+  // Tomonini almashtiradigan bo'linmalar ikki rangda: qizili so'nadi, ko'ki chiqadi.
+  for (const red of [true, false]) { add("tatar", j, 0, { red, flips: true, cavalry: true }); add("sip", j, 0, { red, flips: true, cavalry: true }); }
+}
+for (const i of [-1.5, -0.5, 0.5, 1.5]) add("fil", i, 0, { elephant: true });
+
+const finishes = [false, true].map(red => ({
+  paint: new THREE.MeshLambertMaterial({ color: red ? "#ac0d25" : "#123f91", toneMapped: false }),
+  edge: new THREE.MeshLambertMaterial({ color: red ? "#e2d8ae" : "#f6b84d", toneMapped: false }),
+  face: escutcheon(red), shield: enamel(red)
+}));
+const serbShield = enamel("serb");
+const pieces = [];
+const part = (unit, geometry, material, ...pose) => pieces.push({ unit, geometry, material, local: matrix(...pose).clone() });
+for (const u of units) {
+  const { paint, edge, face } = finishes[+!!u.red], shield = u.kind === "serb" ? serbShield : finishes[+!!u.red].shield, metal = u.red ? steel : brass;
+  part(u, sole, penumbra, 0, -0.006, 0.012, 1.22, 1, 0.92);
+  part(u, tray, dark, 0, 0.023, 0, 0.928, 0.059, 0.683);
+  part(u, tray, edge, 0, 0.063, 0, 0.938, 0.029, 0.69);
+  part(u, tray, paint, 0, 0.092, 0, 0.902, 0.052, 0.646);
+  if (u.elephant) {
+    // Orqadan va tepadan ham fil ekani bilinsin: keng quloq, oldinga cho'zilgan xartum va qoziq tishlar.
+    part(u, dome, hide, 0, 0.42, -0.12, 0.5, 0.46, 0.66);
+    part(u, dome, hide, 0, 0.62, 0.3, 0.32, 0.36, 0.34);
+    for (const s of sides) {
+      part(u, dome, hide2, s * 0.27, 0.62, 0.22, 0.32, 0.4, 0.07, -0.55, -s * 0.35);
+      part(u, brim, ivory, s * 0.12, 0.5, 0.56, 0.05, 0.36, 0.05, 1.25);
+      for (const z of [-0.32, 0.12]) part(u, brim, hide2, s * 0.15, 0.2, z, 0.15, 0.28, 0.15);
+    }
+    part(u, brim, hide, 0, 0.55, 0.52, 0.13, 0.26, 0.13, 1.0);
+    part(u, brim, hide, 0, 0.5, 0.7, 0.1, 0.24, 0.1, 1.35);
+    part(u, brim, hide2, 0, 0.53, 0.86, 0.08, 0.16, 0.08, 1.9);
+    part(u, brim, hide2, 0, 0.42, -0.47, 0.035, 0.26, 0.035, 0.35);
+    part(u, box, paint, 0, 0.56, -0.16, 0.44, 0.2, 0.3);
+    part(u, box, edge, 0, 0.47, -0.16, 0.5, 0.035, 0.32);
+    part(u, box, timber, 0, 0.7, -0.17, 0.25, 0.12, 0.22);
+    part(u, box, edge, 0, 0.77, -0.17, 0.27, 0.025, 0.24);
+    for (const s of sides) { part(u, oval, paint, s * 0.065, 0.84, -0.17, 0.11, 0.17, 0.11); part(u, dome, steel, s * 0.065, 0.94, -0.17, 0.085, 0.1, 0.085); }
+    continue;
+  }
+  const files = u.cavalry ? 3 : 4;
+  for (let row = 0; row < 2; row++) for (let col = 0; col < files; col++) {
+    const x = (col - (files - 1) / 2) * 0.88 / files, z = (row - 0.5) * 0.306, y = u.cavalry ? 0.313 : 0.196;
+    if (u.cavalry) {
+      const coat = (col + row + u.i) % 2 ? chestnut : dark;
+      part(u, dome, coat, x, 0.21, z - 0.019, 0.173, 0.186, 0.297);
+      part(u, dome, coat, x, 0.302, z + 0.095, 0.102, 0.235, 0.104, 0.44);
+      part(u, dome, coat, x, 0.365, z + 0.154, 0.092, 0.1, 0.14, 0.51);
+      part(u, brim, edge, x, 0.331, z + 0.111, 0.114, 0.018, 0.113, 0.44);
+      part(u, oval, paint, x, 0.25, z - 0.038, 0.25, 0.118, 0.152);
+    }
+    part(u, oval, paint, x, y, z - 0.035, 0.218, 0.208, 0.19);
+    if (u.kind === "jan") {
+      // Yangicharining baland oq bo'rki.
+      part(u, brim, ivory, x, y + 0.15, z - 0.083, 0.1, 0.17, 0.1, -0.12);
+      part(u, brim, edge, x, y + 0.09, z - 0.083, 0.115, 0.03, 0.115);
+    } else {
+      part(u, dome, metal, x, y + 0.107, z - 0.083, 0.108, 0.115, 0.111);
+      part(u, brim, metal, x, y + 0.104, z - 0.083, 0.134, 0.019, 0.131);
+    }
+    if (u.cavalry) part(u, face, shield, x + 0.073, y + 0.055, z + 0.02, 0.151, 0.151, 1, -0.98, 0.84);
+    else part(u, face, shield, x, y + 0.068, z + 0.066, 0.189, 0.201, 1, -1.2);
+  }
+}
+const groups = [];
+for (const piece of pieces) {
+  let group = groups.find(g => g.material === piece.material && g.geometry === piece.geometry);
+  if (!group) groups.push(group = { geometry: piece.geometry, material: piece.material, parts: [] });
+  group.parts.push(piece);
+}
+for (const g of groups) g.mesh = batch(g.geometry, g.material, g.parts.length, army, true);
+const transform = new THREE.Matrix4();
+
+const bez = (a, b, c, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
+const turn = (a, b, u) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * u; };
+const bump = (t, i) => { const u = clamp((t - charge0 - i * chargeLen) / chargeLen); return sin(PI * u) ** 1.4; };
+const charge = t => bump(t, 0) + bump(t, 1) + bump(t, 2);
+const ringEnd = a => ({ x: HILL.x + 4.25 * sin(a), z: HILL.z + 4.15 * cos(a), yaw: PI + a });
+// Qanotlar tashqi yoy bo'ylab tepalik ortiga o'tadi, eng oldingilari eng uzoqqa.
+function encircle(t, p, s, k) {
+  const a = s * (54 + k * 14.4) * PI / 180, end = ringEnd(a);
+  const u = ease(T.tepa - 0.5 + (8 - k) * 0.09, T.tepa + 2.6 + (8 - k) * 0.12, t);
+  return { x: bez(p.x, s * (5.4 + 0.12 * k), end.x, u), z: bez(p.z, (p.z + end.z) / 2 - 1, end.z, u),
+    yaw: turn(turn(p.yaw, PI + s * 0.12, ease(0, 0.3, u)), end.yaw, ease(0.35, 1, u)), w: lerp(1, 0.93, u) };
+}
+// Faqat t ga bog'liq sof funksiya: chang izi ham, qayta sarish ham shunga tayanadi.
+function place(u, t) {
+  const { kind, i, row } = u;
+  const near = ease(0, T.map0 + 0.5, t) * 0.35, adv = ease(T.jang - 0.3, T.jang + 1.5, t);
+  const breath = 0.035 * sin(t * 1.7 + i * 2.1 + row);
+  const push = ease(T.jang + 1.2, T.tepa, t);
+  const wing = s => ({ x: s * (3.8 + 1.2 * i), z: 0, yaw: 0, w: 1 });
+  if (kind === "jan") {
+    const keep = abs(i) <= 1 && row < 2;
+    let z = -3.55 + near - row * 0.98 + 1.9 * adv - 0.5 * push + breath * adv, x = i * 1.22;
+    if (keep) {
+      const u1 = ease(T.tepa - 0.9 + row * 0.1, T.tepa + 1.7 - row * 0.2, t);
+      x = lerp(x, HILL.x + i * 1.14, u1); z = lerp(z, HILL.z + (row ? -0.62 : 0.5), u1);
+      const last = i === 0 && row === 0;
+      return { x, z, yaw: 0, w: last ? 1 : 1 - ease(T.qurshov - 0.6 + 0.25 * (i + 1) + 0.3 * (1 - row), T.asir + 0.1, t) };
+    }
+    const gone = T.otdi - 0.9 + 0.28 * row + 0.31 * abs(i * 1.7 + 1) % 1.2;
+    return { x, z: z - 0.8 * ease(gone, gone + 1.2, t), yaw: 0.3 * i * ease(gone, gone + 1, t), w: 1 - ease(gone, gone + 1.1, t) };
+  }
+  if (kind === "serb") {
+    const p = wing(-1), out = ease(T.tatar + 0.2, T.tepa + 0.6, t);
+    p.z = -3.55 + near - row * 0.98 + 1.9 * adv + 2.05 * charge(t) * (1 - 0.12 * i);
+    p.x -= 1.5 * sin(PI * min(1, out * 1.15)) * 0.8; p.z -= 9.5 * out;
+    p.yaw = -PI * 0.85 * ease(0, 0.25, out); p.w = 1 - ease(0.72, 1, out);
+    return p;
+  }
+  if (kind === "sul") {
+    const p = wing(1), out = ease(T.tatar + 0.5 + 0.15 * (1 - row), T.tepa + 0.7, t);
+    p.z = -4.53 + near - row * 0.98 + 1.9 * adv - 8 * out; p.x += 0.7 * out;
+    p.yaw = PI * 0.95 * ease(0, 0.25, out); p.w = 1 - ease(0.7, 1, out);
+    return p;
+  }
+  if (kind === "tatar" || kind === "sip") {
+    const s = kind === "tatar" ? 1 : -1, tf = kind === "tatar" ? T.tatar : T.sipohi, side = kind === "tatar" ? 0 : -1.96;
+    let p = wing(s);
+    p.z = -3.55 + near + side + 1.9 * adv - 0.3 * push * (s > 0);
+    // Joyida burilib, markaz yonboshiga zarba beradi.
+    const go = ease(tf + 0.35 + 0.12 * i, tf + 1.9 + 0.12 * i, t);
+    p.x = lerp(p.x, s * 3.75, go); p.z = lerp(p.z, -1.95 - 1.12 * i, go);
+    p.yaw = -s * PI / 2 * ease(tf + 0.2, tf + 1.1, t);
+    p = encircle(t, p, s, 6 + i);
+    const flip = ease(tf - 0.05, tf + 0.35, t);
+    p.w *= u.red ? 1 - ease(0.35, 0.6, flip) : ease(0.4, 0.7, flip) + 0.28 * sin(PI * ease(0.4, 1, flip));
+    return p;
+  }
+  if (kind === "core") {
+    const z = 4.35 - near + row * 0.98 - 2.1 * adv - 0.55 * push - 5.6 * ease(T.tepa + row * 0.15, T.tepa + 3.2, t);
+    return { x: i * 1.22, z: z - breath * adv, yaw: PI, w: 1 };
+  }
+  if (kind === "fil") {
+    const p = { x: i * 1.5, z: 3.2 - near - 2.55 * adv - 0.55 * push - 2 * breath * adv, yaw: PI, w: 1 };
+    const end = ringEnd(i * 23 * PI / 180), g = ease(T.tepa, T.tepa + 2.7, t);
+    return { x: lerp(p.x, end.x, g), z: lerp(p.z, end.z + 0.15, g), yaw: turn(PI, end.yaw, g), w: lerp(1.32, 1.1, g) };
+  }
+  // Mironshoh (o'ng qanot, ekranda o'ngda) va Shohruh (chap qanot).
+  const s = kind === "miron" ? 1 : -1, p = wing(s);
+  const hit = s < 0 ? charge(t) * (1 - 0.12 * i) : 0;
+  p.z = 3.9 - near + row * 0.98 - 2.45 * adv - 0.3 * push * (s > 0) + 1.35 * hit; p.yaw = PI + 0.24 * hit * (i - 1);
+  return encircle(t, p, s, row ? i : 3 + i);
+}
+function deploy(t) {
+  for (const u of units) {
+    const p = place(u, t), scale = max(0.001, p.w);
+    Object.assign(u, p, { y: height(p.x, p.z) });
+    u.matrix ??= new THREE.Matrix4();
+    u.matrix.copy(matrix(p.x, max(0, u.y) + 0.012, p.z, scale * 1.12, max(0.001, min(u.elephant ? 1.4 : 1.15, scale * 1.15)), scale * 1.12, 0, p.yaw));
+  }
+  for (const { mesh, parts } of groups) {
+    parts.forEach(({ unit, local }, index) => mesh.setMatrixAt(index, transform.multiplyMatrices(unit.matrix, local)));
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+const riders = units.filter(u => (u.cavalry && !u.flips) || (u.flips && !u.red));
+const dust = (() => {
+  const g = layer(128), f = g.createRadialGradient(64, 64, 0, 64, 64, 63);
+  f.addColorStop(0, "#fff3cd"); f.addColorStop(0.55, "#ffdc9660"); f.addColorStop(1, "#ebaf6600");
+  dot(g, 64, 64, 64, f);
+  const m = batch(sole, new THREE.MeshBasicMaterial({ map: colorMap(g), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }), riders.length * 5, army, true);
+  m.renderOrder = 2;
+  return m;
+})();
+function trackDust(t) {
+  let index = 0;
+  for (const u of riders) for (let j = 0; j < 5; j++) {
+    const lag = 0.18 + 0.17 * j, p = place(u, max(0, t - lag));
+    const moved = clamp(hypot(p.x - u.x, p.z - u.z) / (lag * 1.6)) * (u.w > 0.2 ? 1 : 0);
+    const r = max(0.001, (0.7 + lag * 0.9) * moved);
+    dust.setMatrixAt(index++, matrix(p.x + lag * 0.2 * sin(2 * t + 7 * u.i + 11 * j), max(0, height(p.x, p.z)) + 0.1 + 0.14 * lag, p.z, r, 1, r * 0.8));
+  }
+  dust.instanceMatrix.needsUpdate = true;
+}
+
+function water(t) {
+  const shut = ease(T.bur - 0.25, T.bur + 0.35, t), dry = ease(T.bur, T.suvsiz + 0.9, t);
+  waterMap.offset.y = -t * 0.12;
+  // Yuqoridan (z katta) oqadi. To'g'ondan keyingi qismi uzoqlashgan sari quriydi.
+  setStream(u => { const z = zAt(u); return z > DAM - 0.1 ? 1 : 1 - ease(0, 0.09, dry * 1.12 - (DAM - z) / 24) * 0.97; });
+  const run = ease(T.bur + 0.1, T.bur + 1.1, t);
+  setDitch(u => ease(0, 0.12, run * 1.14 - u));
+  const fill = max(0.001, ease(T.bur + 0.8, S.suv.end + 0.4, t));
+  pond.scale.set(POND.rx * fill, 1, POND.rz * fill);
+  dam.scale.y = max(0.001, shut); dam.visible = shut > 0.01;
+}
+
+// ---------------------------------------------------------------- kamera
+// [vaqt, x, z, kenglik, balandlik burchagi, yon burchak]
+const keys = [
+  [0, 0.3, -0.6, 13.2, 46, -0.2], [T.map0 + 0.3, 0, -0.2, 16.6, 57, 0.02],
+  [T.map1 - 0.3, 3.4, 0.6, 14.6, 54, 0.12], [T.bur - 0.1, 5.4, 0.5, 10.6, 52, 0.07], [S.suv.end - 0.5, 4.7, -1.1, 13, 56, 0.02],
+  [T.miron - 0.3, 1.9, 3.2, 13.2, 53, 0.1], [T.shoh, -1.7, 3.2, 13.2, 53, -0.08], [T.fil + 0.5, 0, 2.3, 9.6, 47, 0],
+  [T.jang + 0.7, -0.4, 0.2, 15, 56, 0.02], [T.uch, -2.7, 0.5, 11, 51, -0.1], [S.serb.end, -2.1, 0, 12.6, 54, -0.05],
+  [T.tatar, 1.2, -1.6, 14, 55, 0.08], [T.sipohi, -1, -2, 14.6, 57, -0.05], [S.burilish.end, 0, -3, 16.2, 59, 0],
+  [T.tepa + 2.2, 0, -8.2, 14, 55, 0.07], [T.asir, 0, -8.8, 9.8, 50, -0.05], [T.yakun + 0.4, 0, -8.6, 11, 54, -0.04],
+  [time.duration, 0, -6.4, 17.5, 66, 0.05]
+];
+function moveCamera(t, st) {
+  let k = keys.findLastIndex(key => key[0] <= t);
+  k = clamp(k, 0, keys.length - 2);
+  const u = ease(keys[k][0], keys[k + 1][0], t);
+  const [, x, z, width, elev, yaw] = keys[k].map((v, i) => lerp(v, keys[k + 1][i], u));
+  const e = elev * PI / 180, tx = x + 0.09 * sin(t * 0.7), w = width * (1 + 0.006 * sin(t * 0.9));
+  camera.fov = 28;
+  const d = w * st.H / (2 * st.W * Math.tan(camera.fov * PI / 360));
+  camera.position.set(tx + d * sin(yaw) * cos(e), d * sin(e), z + d * cos(yaw) * cos(e));
+  camera.near = 1; camera.far = 200;
+  camera.lookAt(tx, 0, z);
+  camera.setViewOffset(st.W, st.H, 0, st.H / 2 - 880, st.W, st.H);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  sun.position.set(tx - 13, 16, z - 8); sun.target.position.set(tx, 0, z); sun.target.updateMatrixWorld();
+  view = { st, px: st.W / w };
+}
+let view;
+const point = new THREE.Vector3();
+function project(x, z, h = 0) {
+  point.set(x, max(0, height(x, z)) + h, z).project(camera);
+  return [(1 + point.x) * view.st.W / 2, (1 - point.y) * view.st.H / 2];
+}
+
+// ---------------------------------------------------------------- chizmalar
+function drawArrow(g, pts, alpha, red, size, t) {
+  const length = pts.at(-1)[2];
+  if (length < 8 || alpha < 0.01) return;
+  const r = min(size, length / 6), shaft = length - 3.6 * r, left = [], right = [], core = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay, d] = pts[i], [bx, by, next] = pts[i + 1], len = max(next - d, 0.0001);
+    const dx = (ay - by) / len, dy = (bx - ax) / len, u = clamp((shaft - d) / len);
+    const x = lerp(ax, bx, u), y = lerp(ay, by, u), w = r * (0.13 + 0.87 * sqrt(min(d / shaft, 1)));
+    left.push([x + w * dx, y + w * dy]); right.push([x - w * dx, y - w * dy]); core.push([x, y]);
+    if (next >= shaft) {
+      left.push([x + r * 2.16 * dx, y + r * 2.16 * dy]); right.push([x - r * 2.16 * dx, y - r * 2.16 * dy]);
+      break;
+    }
+  }
+  g.save();
+  g.globalAlpha *= alpha;
+  g.lineJoin = g.lineCap = "round";
+  g.shadowColor = "#291006b0"; g.shadowBlur = 8; g.shadowOffsetY = 5;
+  const fill = g.createLinearGradient(...core[0], ...core.at(-1));
+  fill.addColorStop(0, red ? "#761229" : "#172e66"); fill.addColorStop(0.64, red ? "#bb1628" : "#2057a9"); fill.addColorStop(1, red ? "#93102a" : "#103884");
+  line(g, [...left, pts.at(-1), ...right.reverse()], fill, 0, true);
+  g.shadowColor = "transparent"; g.strokeStyle = "#fff1c0"; g.lineWidth = 3; g.stroke();
+  g.setLineDash([r * 1.72, r * 0.93]); g.lineDashOffset = -t * 60;
+  line(g, core.slice(3), red ? "#ffdc8e" : "#addefa", 2.4);
+  g.restore();
+}
+function track(route, progress, to) {
+  const pts = [];
+  for (let i = 0; i <= 70; i++) {
+    const [x, y] = to(...route(progress * i / 70));
+    pts.push([x, y, i ? pts[i - 1][2] + hypot(x - pts[i - 1][0], y - pts[i - 1][1]) : 0]);
+  }
+  return pts;
+}
+function arrow(g, t, route, a, b, c, red, size = 13) {
+  if (t < a || t > c) return;
+  drawArrow(g, track(route, max(0.02, ease(a, b, t)), (x, z) => project(x, z, 0.3)), 1 - ease(c - 0.45, c, t), red, size, t);
+}
+function orders(g, t) {
+  // Umumiy hujum
+  for (const s of sides) arrow(g, t, u => [s * 1.9, lerp(5.6, 1.7, u)], T.jang - 0.2, T.jang + 0.9, T.jang + 2, false);
+  arrow(g, t, u => [5, lerp(5.6, 1.9, u)], T.jang - 0.1, T.jang + 1, T.jang + 2, false);
+  // Serb otliqlarining uch zarbasi
+  for (let i = 0; i < 3; i++) {
+    const a = charge0 + i * chargeLen, x = -[5, 6.1, 4.1][i];
+    arrow(g, t, u => [x + 0.35 * sin(PI * u), lerp(-3, 4.1, u)], a - 0.12, a + chargeLen * 0.55, a + chargeLen * 1.12, true, 15);
+  }
+  // Tomonini almashtirganlar yonboshga uradi
+  arrow(g, t, u => [bez(6.6, 6, 2.2, u), bez(-0.8, -3.6, -3.4, u)], T.tatar + 0.45, T.tatar + 1.6, T.tepa + 0.1, false, 15);
+  arrow(g, t, u => [-bez(6.6, 6, 2.2, u), bez(-2.2, -4.6, -4.2, u)], T.sipohi + 0.45, T.sipohi + 1.6, T.tepa + 0.3, false, 15);
+  // Tepalik qurshovi
+  for (const s of sides) arrow(g, t, u => {
+    const a = s * lerp(0.75, 2.95, u);
+    return [HILL.x + 5.25 * sin(a), HILL.z + 5.1 * cos(a)];
+  }, T.tepa + 0.9, T.tepa + 3, T.asir + 0.4, false, 14);
+}
+
+function sparks(g, t) {
+  const spot = (x, z, a, b, seed) => {
+    const on = ease(a, a + 0.15, t) * (1 - ease(b - 0.3, b, t));
+    if (on <= 0) return;
+    const phase = ((t - a) * (1.5 + 0.35 * sin(13 * seed)) + 10) % 1;
+    const [px, py] = project(x, z, 0.35), r = view.px * 0.38;
+    g.save();
+    g.globalAlpha = on * (1 - phase);
+    const glow = g.createRadialGradient(px, py, 0, px, py, 1.7 * r);
+    glow.addColorStop(0, "#fffdd3"); glow.addColorStop(0.28, "#ffbf38cc"); glow.addColorStop(1, "#ff600000");
+    dot(g, px, py, 1.7 * r, glow);
+    for (let j = 0; j < 8; j++) {
+      const a2 = TAU * j / 8 + seed, l = r * (0.6 + 0.55 * sin(j * 111 + seed) + phase * 0.7);
+      line(g, [[px + l * cos(a2) * phase, py + l * sin(a2) * phase], [px + l * cos(a2), py + l * sin(a2)]], j % 2 ? "#fffbdc" : "#ffd052", 3);
+    }
+    g.restore();
+  };
+  for (let i = -2; i <= 2; i++) spot(i * 1.22 + 0.2, -1.1 - 0.5 * ease(T.jang + 1.2, T.tepa, t), T.jang + 0.9 + 0.11 * abs(i), T.tepa, i + 3);
+  for (let j = 0; j < 3; j++) {
+    spot(3.8 + 1.2 * j, 0.02, T.jang + 1 + 0.12 * j, T.tatar + 0.1, j + 11);
+    for (let n = 0; n < 3; n++) spot(-(3.8 + 1.2 * j), 1.2 + 0.2 * n, charge0 + (n + 0.25) * chargeLen, charge0 + (n + 0.95) * chargeLen, j + 5 * n + 21);
+    spot(3, -1.9 - 1.1 * j, T.tatar + 1.7 + 0.1 * j, T.tepa + 0.2, j + 31);
+    spot(-3, -2.4 - 1.1 * j, T.sipohi + 1.7 + 0.1 * j, T.tepa + 0.3, j + 41);
+  }
+  for (let n = 0; n < 9; n++) {
+    const a = n * TAU / 9 + 0.2;
+    spot(HILL.x + 2.7 * sin(a), HILL.z + 2.6 * cos(a), T.tepa + 2.2 + 0.13 * n, T.asir + 0.3, n + 51);
+  }
+}
+// Taraf almashganda xalqa to'lqini.
+function flips(g, t) {
+  for (const u of units) {
+    if (!u.flips || u.red) continue;
+    const p = clamp((t - (u.kind === "tatar" ? T.tatar : T.sipohi) - 0.05 * u.i) / 0.9);
+    if (p <= 0 || p >= 1) continue;
+    const [x, y] = project(u.x, u.z, 0.2), r = view.px * (0.3 + 1.1 * ease(0, 1, p));
+    g.save(); g.globalAlpha = 1 - p;
+    g.beginPath(); g.ellipse(x, y, r, r * 0.8, 0, 0, TAU); g.strokeStyle = "#8fd0ff"; g.lineWidth = 9 * (1 - p) + 1; g.stroke();
+    g.restore();
+  }
+}
+
+function standard(g, t, u, big = 1, fall = 0) {
+  if (!u || u.w < 0.3) return;
+  const [x, y] = project(u.x - 0.18, u.z, 0.4), size = clamp(view.px / 74, 0.8, 1.35) * big * min(1, u.w);
+  const phase = t * 3.6 + u.i, wave = 3.4 * sin(phase) + 0.9 * sin(phase * 2.4);
+  g.save();
+  g.translate(x, y); g.rotate(-1.45 * fall); g.scale(size, size); g.globalAlpha *= 1 - 0.35 * fall;
+  dot(g, 0, 0, 4.6, "#4b240f"); dot(g, 0, -1, 3, gold);
+  line(g, [[0, 0], [0, -74]], "#30170c", 5.5); line(g, [[-1, 0], [-1, -74]], "#ffce65", 2);
+  dot(g, 0, -74, 5, "#643d20"); dot(g, -1, -75, 3.5, "#ffe29a");
+  g.shadowColor = "#351e1590"; g.shadowBlur = 4; g.shadowOffsetY = 4;
+  const silk = g.createLinearGradient(0, 0, 51, 0);
+  silk.addColorStop(0, u.red ? "#720d21" : "#0d245d"); silk.addColorStop(0.27 + 0.07 * sin(phase), u.red ? "#d51d2f" : "#296ac3");
+  silk.addColorStop(0.65 + 0.09 * sin(phase - 1), u.red ? "#740c20" : "#081e53"); silk.addColorStop(1, u.red ? "#c12332" : "#225baf");
+  g.beginPath(); g.moveTo(1, -67);
+  g.bezierCurveTo(24, -75 + wave, 32, -58, 55, -66 + wave); g.lineTo(46, -47 + wave); g.lineTo(55, -28 + wave);
+  g.bezierCurveTo(32, -20, 24, -37 + wave, 1, -29); g.closePath();
+  g.fillStyle = silk; g.fill(); g.shadowColor = "transparent"; g.strokeStyle = gold; g.lineWidth = 1.9; g.stroke();
+  device(g, u.kind === "serb" ? "serb" : u.red, 22, -48 + wave * 0.4, 15);
+  g.restore();
+}
+const pick = (kind, i, row, red) => units.find(u => u.kind === kind && u.i === i && u.row === row && (red === undefined || !!u.red === red));
+const banners = [["core", 0, 1], ["miron", 1, 0], ["shoh", 1, 0], ["serb", 1, 0], ["sul", 1, 0], ["tatar", 1, 0, true], ["tatar", 1, 0, false], ["sip", 1, 0, true], ["sip", 1, 0, false]].map(a => pick(...a));
+const sultan = pick("jan", 0, 0);
+function standards(g, t) {
+  for (const u of [...banners].sort((a, b) => a.z - b.z)) standard(g, t, u, u.kind === "core" ? 1.35 : 0.95);
+  standard(g, t, sultan, 1.35, ease(T.asir - 0.1, T.asir + 0.75, t));
+}
+
+function cartouche(st, label, x, y, red, opacity, size = 38) {
+  if (opacity <= 0.01) return;
+  const g = st.ctx;
+  g.save();
+  g.globalAlpha *= opacity;
+  g.font = `700 ${size}px ${caps}`; g.letterSpacing = "1px";
+  const w = g.measureText(label).width + size * 3.1, half = w / 2, h = size * 0.86;
+  g.letterSpacing = "0px";
+  x = clamp(x, half + 74, st.W - half - 74);
+  g.translate(x, y + 14 * (1 - opacity));
+  for (const s of sides) {
+    g.save(); g.scale(s, 1);
+    line(g, [[half - 16, -h + 9], [half + 28, -h + 9], [half + 15, 5], [half + 28, h + 8], [half - 17, h + 8]], red ? "#781023" : "#122d5d", 0, true);
+    g.strokeStyle = "#e8bf6e"; g.lineWidth = 1.7; g.stroke();
+    line(g, [[half - 16, h + 8], [half, h], [half - 16, h - 11]], "#261612", 0, true);
+    g.restore();
+  }
+  g.shadowColor = "#311300a6"; g.shadowOffsetY = 5; g.shadowBlur = 8;
+  const tint = g.createLinearGradient(0, -h, 0, h);
+  tint.addColorStop(0, red ? "#bf2936" : "#335da0"); tint.addColorStop(0.53, red ? "#8a1024" : "#163971"); tint.addColorStop(1, red ? "#580a19" : "#0c2147");
+  line(g, [[-half, -h], [half, -h], [half, h], [-half, h]], tint, 0, true);
+  g.shadowColor = "transparent"; g.strokeStyle = "#f1cd81"; g.lineWidth = 2; g.stroke();
+  for (const s of sides) line(g, [[-half + 4, s * (h - 5)], [half - 4, s * (h - 5)]], "#f8d68088", 1);
+  device(g, red, -half + h + 3, 0, h * 0.62);
+  st.drawText(label, h * 0.92, 2, { family: caps, weight: 700, size, align: "center", baseline: "middle", color: "#fff6db", letterSpacing: 1, role: "unit" });
+  g.restore();
+}
+const show = (t, a, b) => ease(a, a + 0.32, t) * (1 - ease(b - 0.32, b, t));
+function unitNames(st, t) {
+  const top = (x, z, dy = 0) => { const p = project(x, z, 0.4); return [p[0], p[1] + dy]; };
+  const name = (label, [x, y], red, a, b, size) => cartouche(st, label, x, clamp(y, 420, 1270), red, show(t, a, b), size);
+  name("Sulton Boyazid", top(0, -5.6, -120), true, 0.55, T.map0 + 0.1);
+  name("Amir Temur", top(0, 6.4, 55), false, 0.9, T.map0 + 0.1);
+  name("Mironshoh", top(5.6, 5.4, 70), false, T.miron - 0.15, T.fil - 0.05);
+  name("Shohruh", top(-4.9, 5.2, 70), false, T.shoh - 0.15, T.fil + 0.1);
+  name("Jang fillari", top(0, 1.1, -75), false, T.fil - 0.05, T.jang + 0.2);
+  name("Serb otliqlari", top(-4.6, -3.2, -110), "serb", T.serb - 0.25, S.serb.end + 0.15);
+  name("Qora tatarlar", top(4.8, 2.4, 60), false, T.tatar + 0.05, T.tepa - 0.1);
+  name("Anado‘lu sipohiylari", top(-4, -5, -90), false, T.sipohi + 0.05, T.tepa + 0.1, 34);
+  name("Boyazid tepalikda", top(HILL.x, HILL.z - 5, -40), true, T.tepa + 1.1, T.qurshov);
+  // Uch zarba hisobi
+  const c = show(t, charge0, S.serb.end + 0.2);
+  if (c > 0) {
+    const n = clamp(Math.floor((t - charge0) / chargeLen) + 1, 1, 3), g = st.ctx;
+    const [x, y] = [890, 520], p = clamp((t - charge0 - (n - 1) * chargeLen) / 0.3), z = 1 + 0.45 * (1 - ease(0, 1, p));
+    g.save(); g.globalAlpha *= c; g.translate(x, y); g.scale(z, z);
+    dot(g, 0, 5, 80, "#2a100880"); dot(g, 0, 0, 78, "#e8bf6e"); dot(g, 0, 0, 72, "#8a1024");
+    st.drawText(String(n), 0, 4, { family: caps, weight: 900, size: 96, align: "center", baseline: "middle", color: "#fff6db", role: "count" });
+    g.restore();
+  }
+  // Suv sahnasi yorliqlari
+  const label = (text, p, a, b, color, rot = 0, size = 46) => {
+    const o = show(t, a, b);
+    if (o <= 0.01) return;
+    st.ctx.save(); st.ctx.translate(min(p[0], 905), p[1]); st.ctx.rotate(rot);
+    st.drawText(text, 0, 0, { family: serif, style: "italic", size, align: "center", baseline: "middle", color, strokeColor: "#fff0cb", strokeWidth: 9, alpha: o, role: "place" });
+    st.ctx.restore();
+  };
+  label("Chubuq soyi", project(9.5, -1.4), T.soy - 0.2, T.suvsiz - 0.05, "#14505a");
+  label("quruq o‘zan", project(9.5, -1.4), T.suvsiz + 0.1, S.suv.end, "#7c3d17");
+}
+
+// ---------------------------------------------------------------- Anado'lu xaritasi
+// Natural Earth qirg'oqlari; zamonaviy suv omborlari olib tashlangan.
+const LON0 = 24, LAT1 = 47.5, KX = 170, KY = KX * 1.296;
+const toMap = (lon, lat) => [(lon - LON0) * KX, (LAT1 - lat) * KY];
+const plate = (() => {
+  const g = layer(Math.round(21.5 * KX), Math.round(15 * KY)), { width: W, height: H } = g.canvas, rng = createRng(77);
+  const path = list => { const p = new Path2D(); for (const r of list) { r.forEach(([a, b], i) => i ? p.lineTo(...toMap(a, b)) : p.moveTo(...toMap(a, b))); p.closePath(); } return p; };
+  const landPath = path(geo.land), lakePath = path(geo.lakes);
+  g.fillStyle = "#a9c3b4"; g.fillRect(0, 0, W, H);
+  g.lineJoin = "round";
+  for (const [w, c] of [[150, "#9dbbae"], [104, "#92b3a8"], [64, "#86aaa2"], [30, "#789f99"], [12, "#e6ddb4"]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(landPath); }
+  g.fillStyle = "#ead4a0"; g.fill(landPath, "evenodd");
+  g.save(); g.clip(landPath, "evenodd");
+  const small = layer(480, 480), img = small.createImageData(480, 480);
+  for (let i = 0; i < 480 * 480; i++) {
+    const x = (i % 480) / 24, y = (i / 480 | 0) / 24, n = noise2D(x, y, 9), f = noise2D(x * 3.1, y * 3.1, 14);
+    const v = n * 0.6 + f * 0.4;
+    img.data.set(v > 0 ? [116, 104, 48, v * 95] : [150, 84, 40, -v * 95], i * 4);
+  }
+  small.putImageData(img, 0, 0);
+  g.drawImage(small.canvas, 0, 0, W, H);
+  g.strokeStyle = "#7746274d"; g.lineWidth = 26; g.stroke(landPath);
+  g.strokeStyle = "#4f8b8f"; g.lineCap = "round"; g.lineWidth = 3.2;
+  for (const r of geo.rivers) line(g, r.map(p => toMap(...p)), "#4f8b8fb0", 3.2);
+  g.restore();
+  g.fillStyle = "#8fb3aa"; g.fill(lakePath); g.strokeStyle = "#54322080"; g.lineWidth = 3; g.stroke(lakePath);
+  g.strokeStyle = "#54321c"; g.lineWidth = 4.5; g.stroke(landPath);
+  for (let i = 0; i < 30000; i++) { g.fillStyle = i % 2 ? "#542e1220" : "#fffbd633"; g.fillRect(rng() * W, rng() * H, 1 + rng() ** 4 * 14, 1 + rng() * 2); }
+  return g.canvas;
+})();
+const city = { Sivas: [37.02, 39.75], Qaysari: [35.48, 38.73], Qirshahar: [34.16, 39.15], Anqara: [32.86, 39.93], Bursa: [29.06, 40.19], Tokat: [36.55, 40.32] };
+const smooth = pts => u => {
+  const n = pts.length - 1, f = min(u * n, n - 1e-6), i = Math.floor(f), v = f - i;
+  const [a, b, c, d] = [pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(n, i + 2)]];
+  return [0, 1].map(k => 0.5 * (2 * b[k] + (c[k] - a[k]) * v + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * v * v + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * v ** 3));
+};
+const south = (p, dy = 0, dx = 0) => [p[0] + dx, p[1] + dy];
+const routeT = smooth([south(city.Sivas, -0.1), south(city.Qaysari, 0.1, 0.05), south(city.Qirshahar, -0.05, 0.05), south(city.Anqara, -0.2, 0.3)]);
+const routeB1 = smooth([south(city.Anqara, 0.2, 0.2), [34.4, 40.55], south(city.Tokat, 0.05, -0.35)]);
+const routeB2 = smooth([south(city.Tokat, 0.3, -0.5), [34.6, 41.0], south(city.Anqara, 0.42, 0.25)]);
+const mapKeys = [
+  [T.map0 - 0.4, 37.4, 39.5, 6.6], [T.timur + 0.6, 36.6, 39.4, 6.2], [T.qirshahar, 34.8, 39.3, 6], [T.anqara + 0.5, 33.6, 39.75, 5.2],
+  [T.boyazid + 0.9, 34.7, 40.0, 6.7], [T.map1 + 0.4, 33.7, 40.0, 5.4]
+];
+function campaign(st, t, alpha) {
+  const g = st.ctx;
+  let k = clamp(mapKeys.findLastIndex(m => m[0] <= t), 0, mapKeys.length - 2);
+  const u = ease(mapKeys[k][0], mapKeys[k + 1][0], t);
+  const [, lon, lat, wide] = mapKeys[k].map((v, i) => lerp(v, mapKeys[k + 1][i], u));
+  const z = st.W / (wide * KX), [cx, cy] = toMap(lon, lat);
+  const to = (a, b) => { const [x, y] = toMap(a, b); return [st.W / 2 + (x - cx) * z, 850 + (y - cy) * z]; };
+  g.save(); g.globalAlpha = alpha;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(plate, st.W / 2 - cx * z, 850 - cy * z, plate.width * z, plate.height * z);
+  const shade = g.createRadialGradient(540, 850, 260, 540, 900, 1130);
+  shade.addColorStop(0, "#532a0600"); shade.addColorStop(0.7, "#5c290926"); shade.addColorStop(1, "#351303a8");
+  g.fillStyle = shade; g.fillRect(0, 0, st.W, st.H);
+
+  const go = lerp(0, 1, clamp((t - T.timur) / (T.anqara + 0.2 - T.timur)));
+  const eastward = ease(T.timur + 0.4, T.anqara - 0.2, t), back = ease(T.boyazid + 0.5, T.ortga + 0.7, t);
+  drawArrow(g, track(routeB1, max(0.02, eastward), to), 0.95 * ease(T.timur + 0.4, T.timur + 0.8, t) * (1 - 0.65 * ease(0, 0.3, back)), true, 12, t);
+  // So'z Qaysari va Qirshaharga yetganda uchi ham o'sha shaharda bo'ladi.
+  const u1 = t < T.qaysari ? ease(T.timur, T.qaysari + 0.1, t) / 3 : t < T.qirshahar ? (1 + ease(T.qaysari, T.qirshahar + 0.1, t)) / 3 : (2 + ease(T.qirshahar, T.anqara + 0.3, t)) / 3;
+  if (go > 0) drawArrow(g, track(routeT, max(0.02, u1), to), 1, false, 17, t);
+  if (back > 0) drawArrow(g, track(routeB2, max(0.02, back), to), 1, true, 15, t);
+
+  const siege = ease(T.anqara, T.anqara + 0.6, t), [ax, ay] = to(...city.Anqara);
+  if (siege > 0) {
+    g.save(); g.globalAlpha *= siege; g.translate(ax, ay); g.rotate(t * 0.25);
+    for (let i = 0; i < 16; i++) { g.rotate(TAU / 16); line(g, [[-9, -74 + 14 * (1 - siege)], [9, -74 + 14 * (1 - siege)], [0, -56 + 14 * (1 - siege)]], "#123f91", 0, true); }
+    g.beginPath(); g.arc(0, 0, 80, 0, TAU); g.strokeStyle = "#fff1c0"; g.lineWidth = 8; g.stroke(); g.strokeStyle = "#123f91"; g.lineWidth = 4.5; g.stroke();
+    g.restore();
+  }
+  const town = (key, label, dx, dy, align, a = 0, main = false) => {
+    const [x, y] = to(...city[key]), o = a ? ease(a - 0.25, a + 0.15, t) : 1, r = main ? 15 : 11;
+    if (o < 0.01) return;
+    g.save(); g.globalAlpha *= o;
+    dot(g, x, y, r + 5, "#fff1c0"); dot(g, x, y, r + 1, ink); dot(g, x, y, r - 5, gold);
+    g.font = `700 ${main ? 64 : 50}px ${serif}`;
+    const w = g.measureText(label).width, x0 = x + dx - (align === "center" ? w / 2 : 0);
+    g.globalAlpha *= ease(36, 66, min(x0, st.W - x0 - w));
+    if (g.globalAlpha > 0.01)
+      st.drawText(label, x + dx, y + dy, { family: serif, size: main ? 64 : 50, align, baseline: "middle", color: ink, strokeColor: "#fff0cb", strokeWidth: 10, role: "city" });
+    g.restore();
+  };
+  town("Tokat", "To‘qat", 0, -58, "center");
+  town("Sivas", "Sivas", 30, 44, "left");
+  town("Qaysari", "Qaysari", 0, 66, "center", T.qaysari);
+  town("Qirshahar", "Qirshahar", 0, 66, "center", T.qirshahar);
+  town("Anqara", "Anqara", siege > 0.5 ? -8 : 0, 126, "center", 0, true);
+  const yr = show(t, T.map0 + 0.45, T.timur - 0.08), hit = ease(T.map0 + 0.45, T.map0 + 0.8, t);
+  if (yr > 0.01) {
+    g.save(); g.translate(st.W / 2, 1090); g.scale(1.35 - 0.35 * hit, 1.35 - 0.35 * hit);
+    st.drawText("1402", 0, 0, { family: caps, weight: 900, size: 230, letterSpacing: 8, align: "center", baseline: "middle", color: "#8f1a22", strokeColor: "#fff0cb", strokeWidth: 16, alpha: yr, role: "year" });
+    g.restore();
+  }
+  const tag = routeT(clamp(u1 * 0.5 + 0.02)), [tx, ty] = to(...tag);
+  cartouche(st, "Amir Temur", tx + 40, clamp(ty + 190, 500, 1260), false, show(t, T.timur - 0.1, T.anqara + 0.3), 36);
+  const [bx, by] = to(34.9, 41.0);
+  cartouche(st, "Sulton Boyazid", bx, by - 90, true, show(t, T.boyazid - 0.1, T.map1 + 0.1), 36);
+  g.restore();
+}
+
+// ---------------------------------------------------------------- bezak va matn
+function vignette(g, W, H) {
+  const shade = g.createRadialGradient(W / 2, H * 0.45, W * 0.3, W / 2, H / 2, hypot(W, H) * 0.54);
+  shade.addColorStop(0, "#532a0600"); shade.addColorStop(0.7, "#5c290920"); shade.addColorStop(1, "#35130391");
+  g.fillStyle = shade; g.fillRect(0, 0, W, H);
+}
+function header(st, t) {
+  const g = st.ctx, W = st.W, last = ease(T.yakun - 0.1, T.yakun + 0.5, t);
+  if (last >= 1) return;
+  g.save(); g.globalAlpha = 1 - last;
+  const wash = g.createLinearGradient(0, 0, 0, 420);
+  wash.addColorStop(0, "#f8e6bcf5"); wash.addColorStop(0.68, "#f6e2b4d8"); wash.addColorStop(1, "#f6e2b400");
+  g.fillStyle = wash; g.fillRect(0, 0, W, 420);
+  const s = time.scenes.findLast(q => t >= q.start);
+  const big = 1 - ease(T.map0 - 0.3, T.map0 + 0.1, t);
+  if (big > 0.01) {
+    st.drawText("Anqara jangi", W / 2, 208, { family: caps, weight: 900, size: 98, align: "center", baseline: "middle", color: ink, alpha: big, maxWidth: 900, role: "title" });
+    st.drawText("1402", W / 2, 312, { family: caps, weight: 900, size: 78, letterSpacing: 10, align: "center", baseline: "middle", color: "#8f1a22", alpha: big, role: "date" });
+  } else {
+    st.drawText("Anqara jangi · 1402", W / 2, 172, { family: caps, weight: 700, size: 38, letterSpacing: 2, align: "center", baseline: "middle", color: "#8f1a22", alpha: ease(T.map0 + 0.1, T.map0 + 0.4, t), role: "title" });
+    if (s.act) {
+      const on = ease(s.start + (s.id === "yurish" ? 0.1 : 0), s.start + 0.4, t);
+      const m = st.drawText(s.act, W / 2, 262 + 14 * (1 - on), { family: caps, weight: 900, size: 80, align: "center", baseline: "middle", color: ink, alpha: on, maxWidth: 900, role: "act" });
+      g.globalAlpha *= on;
+      for (const d of sides) line(g, [[W / 2 + d * 16, 330], [W / 2 + d * lerp(16, m.width / 2, on), 330]], "#8b4823", 3);
+      line(g, [[W / 2, 322], [W / 2 + 8, 330], [W / 2, 338], [W / 2 - 8, 330]], "#90391f", 0, true);
+    }
+  }
+  g.restore();
+}
+function caption(st, t) {
+  const g = st.ctx, { W, H } = st;
+  const fade = g.createLinearGradient(0, 1270, 0, H);
+  fade.addColorStop(0, "#21160d00"); fade.addColorStop(0.16, "#2a180bb0"); fade.addColorStop(0.4, "#21160dec"); fade.addColorStop(1, "#140e0a");
+  g.fillStyle = fade; g.fillRect(0, 1270, W, H - 1270);
+  const cue = time.cues.findLast(c => t >= c.start - 0.06);
+  if (cue && t < cue.end) {
+    const size = 66, font = `800 ${size}px ${sans}`;
+    g.font = font;
+    const gap = g.measureText(" ").width, ws = cue.words.map(w => g.measureText(w.text).width);
+    const total = ws.reduce((a, b) => a + b + gap, -gap), fit = min(1, 936 / total);
+    let x = W / 2 - total * fit / 2;
+    cue.words.forEach((w, i) => {
+      const said = t >= w.start - 0.05, now = said && (i === cue.words.length - 1 || t < cue.words[i + 1].start - 0.05);
+      st.drawText(w.text, x, 1456, { family: sans, weight: 800, size: size * fit, baseline: "middle", color: now ? "#ffd05e" : said ? "#fffaf0" : "#fffaf0a8", strokeColor: "#1a0d06", strokeWidth: 10, role: "caption" });
+      x += (ws[i] + gap) * fit;
+    });
+  }
+  st.drawText(t >= T.map0 && t < T.map1 ? "Yo‘llar taxminiy ko‘rsatilgan" : "Sxema: joylashuv va qo‘shin soni shartli", W / 2, 1566, { family: serif, style: "italic", size: 32, align: "center", baseline: "middle", color: "#e9c98f", alpha: 0.85 * ease(0.4, 0.9, t) * (1 - ease(T.yakun, T.yakun + 0.4, t)), role: "note" });
+}
+function finale(st, t) {
+  const g = st.ctx, W = st.W, on = ease(T.yakun - 0.1, T.yakun + 0.8, t);
+  if (on <= 0) return;
+  g.save();
+  g.fillStyle = `rgba(28,14,6,${0.76 * on})`; g.fillRect(0, 0, W, st.H);
+  const a = ease(T.yakun + 0.2, T.yakun + 0.8, t), b = ease(T.yil - 0.15, T.yil + 0.35, t);
+  st.drawText("Usmonli taxti uchun kurash", W / 2, 520, { family: serif, style: "italic", size: 62, align: "center", baseline: "middle", color: paper, alpha: a, role: "label" });
+  st.drawText("1402–1413", W / 2, 660 + 20 * (1 - a), { family: caps, weight: 900, size: 148, align: "center", baseline: "middle", color: gold, alpha: a, maxWidth: 900, role: "years", shadowBlur: 20 });
+  // O'n bir yil, o'n bir belgi.
+  for (let i = 0; i < 11; i++) {
+    const u = ease(T.yil - 0.2 + i * 0.07, T.yil + 0.05 + i * 0.07, t), x = W / 2 + (i - 5) * 76;
+    g.globalAlpha = u; line(g, [[x, 806 - 24 * u], [x + 19 * u, 806], [x, 806 + 24 * u], [x - 19 * u, 806]], "#c12332", 0, true);
+    g.strokeStyle = gold; g.lineWidth = 3; g.stroke();
+  }
+  g.globalAlpha = 1;
+  st.drawText("11 yil", W / 2, 930, { family: caps, weight: 900, size: 110, align: "center", baseline: "middle", color: "#fff6db", alpha: b, role: "eleven" });
+  st.drawText("Boyazid 1403-yil martda asirlikda vafot etdi", W / 2, 1080, { family: serif, size: 44, align: "center", baseline: "middle", color: "#f1d9a6", alpha: ease(T.yil + 0.9, T.yil + 1.4, t), maxWidth: 900, role: "fact" });
+  g.restore();
+}
+function frame(st) {
+  const { ctx: g, W, H } = st, m = 23;
+  g.save();
+  for (const d of [m, m + 5]) { g.strokeStyle = d === m ? "#341808ad" : "#ffdd928c"; g.lineWidth = d === m ? 2 : 1.5; g.strokeRect(d, d, W - 2 * d, H - 2 * d); }
+  for (const sx of sides) for (const sy of sides) {
+    g.save(); g.translate(sx < 0 ? W - m : m, sy < 0 ? H - m : m); g.scale(sx, sy);
+    line(g, [[0, 74], [0, 0], [74, 0]], "#e4bf74", 3.2);
+    line(g, [[5, 47], [17, 47], [17, 17], [47, 17], [47, 5]], "#e4bf74", 2.4);
+    line(g, [[10, 10], [29, 16], [34, 34], [16, 29]], "#c18d43", 0, true);
+    g.restore();
+  }
+  g.restore();
+}
+
+stage.start((t, st) => {
+  const g = st.ctx;
+  const mapOn = ease(T.map0 - 0.2, T.map0 + 0.25, t) * (1 - ease(T.map1 - 0.25, T.map1 + 0.2, t));
+  if (mapOn < 1) {
+    deploy(t); trackDust(t); water(t); moveCamera(t, st);
+    world.renderToStage({ ctx: g, width: st.W, height: st.H });
+    vignette(g, st.W, st.H);
+    orders(g, t); standards(g, t); flips(g, t); sparks(g, t);
+    unitNames(st, t);
+  }
+  if (mapOn > 0) campaign(st, t, mapOn);
+  finale(st, t);
+  caption(st, t);
+  header(st, t);
+  frame(st);
+});
+</script>
+</body>
+</html>
