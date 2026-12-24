@@ -5,5 +5,5 @@ const srv=http.createServer((q,s)=>{const f=path.join(__dirname,decodeURICompone
  const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1080,height:1920}});
  p.on('console',m=>console.log('>',m.text()));p.on('pageerror',e=>{console.log('ERR',e.message);process.exit(1)});
  await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?t=0&pr=${process.env.PR||1}`);await p.waitForFunction('window.READY',null,{timeout:20000});
- for(const t of ts){const s=Date.now();await p.evaluate(t=>renderAt(t),+t);await p.screenshot({path:`${out}/${String((+t).toFixed(2)).padStart(5,'0')}.jpg`,type:'jpeg',quality:92});console.log(t,Date.now()-s,'ms')}
+ for(const t of ts){const s=Date.now();await p.evaluate(t=>{t<0?cover():renderAt(t)},+t);await p.screenshot({path:`${out}/${String((+t).toFixed(2)).padStart(5,'0')}.jpg`,type:'jpeg',quality:92});console.log(t,Date.now()-s,'ms')}
  await b.close();srv.close()});
