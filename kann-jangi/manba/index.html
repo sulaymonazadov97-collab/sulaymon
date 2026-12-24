@@ -16,7 +16,10 @@ canvas{position:absolute;inset:0;width:1080px!important;height:1920px!important}
 #sub{left:50%;transform:translateX(-50%);width:max-content;max-width:850px;bottom:424px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 17px;font:800 52px/1.25 Mon;background:rgba(26,11,4,.62);padding:12px 26px;border-radius:16px}#sub i{display:none}
 .tag{font:800 34px Mon;background:rgba(30,12,4,.82);padding:9px 20px;border-radius:9px;white-space:nowrap}
 #ttl{left:0;width:1080px;top:262px;text-align:center}#ttl .a{font-size:200px;line-height:1;letter-spacing:14px;padding-left:14px}#ttl .c{font-size:62px}
-#sub{z-index:3}#veil{inset:0;background:radial-gradient(ellipse at 50% 55%,#D9A66C,#A8703F)}
+#sub{z-index:3}#cta{inset:0}#cq{position:absolute;left:84px;top:254px;font-size:92px;line-height:1.1}#cq div{transform-origin:0 60%;white-space:nowrap}
+#cc{position:absolute;left:100px;width:860px;bottom:440px;display:flex;justify-content:space-between}#cc div{display:flex;align-items:center;gap:16px;height:104px;padding:0 28px;border-radius:52px;font:800 41px Mon;white-space:nowrap;box-shadow:0 8px 26px rgba(26,11,4,.5)}
+#ci{background:#FFF4DE;color:#3A1B0C}#co{background:#C4201A;color:#FFF4DE}#co.on{background:#FFC845;color:#3A1B0C}#bell{transform-origin:50% 10%}
+#veil{inset:0;background:radial-gradient(ellipse at 50% 55%,#D9A66C,#A8703F)}
 </style>
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 <script src="timeline.js"></script></head><body>
@@ -29,5 +32,6 @@ canvas{position:absolute;inset:0;width:1080px!important;height:1920px!important}
 <div id="kp" class="panel sh" style="top:440px"><div class="n">POLIBIY HISOBIDA</div><div class="b red"></div></div>
 <div id="ttl" class="sh"><div class="a gold">KANN</div><div class="c">mil. avv. 216-yil</div></div>
 <div class="tag" id="t0">Gallar va ispanlar</div><div class="tag" id="t1">Gannibal</div><div class="tag" id="t2">Afrikaliklar</div><div class="tag" id="t3">Afrikaliklar</div><div class="tag" id="t4">Gasdrubal otliqlari</div>
+<div id="cta"><div id="cq" class="sh"><div>Keyingi videoda</div><div class="gold">qaysi sarkardani</div><div>koʻrishni xohlaysiz?</div></div><div id="cc"><div id="ci"><svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 5v-5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>Izohda yozing</div><div id="co"><svg id="bell" width="44" height="44" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a2 2 0 0 0-2 2v.3A6 6 0 0 0 6 10v5l-2 3h16l-2-3v-5a6 6 0 0 0-4-5.700V4a2 2 0 0 0-2-2zM9.500 19a2.500 2.500 0 0 0 5 0z"/></svg>Obuna boʻling</div></div></div>
 <div id="sub" class="sh"></div><div id="veil"></div></div>
 <script type="module" src="scene.js"></script></body></html>

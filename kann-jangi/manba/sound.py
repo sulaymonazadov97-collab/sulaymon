@@ -120,9 +120,16 @@ for st,m in((0,62),(4,63),(6,62),(8,58),(12,57),(16,55),(20,54),(24,51),(28,50))
 add("low",12*BAR,war(),.4); add("low",13*BAR,war(),.4)
 add("mus",14*BAR,pad([38,45,50,57],BAR+.8),1.1); add("mus",15*BAR,pad([38,46,51],BAR+.3),1.1)
 riff(14,A,.42); riff(15,A2,.45)
-add("low",38.667,war(),.8); groove(14,.45,0); groove(15,.75,1)
-for i in range(12): add("low",15*BAR+2*beat+i*beat/6,doum(),.12+.03*i)
-add("fx",41.3,noise(1.3,300,5000,lambda t:np.sin(np.pi*np.clip(t/1.3,0,1))**2),.22)
+add("low",38.667,war(),.8); groove(14,.45,0); groove(15,.6,1)
+# bars 16-18 call to action : warm theme, pops on the chips, bell on the press, lift into the loop
+for b,p,ch in((16,A,[38,45,50,57]),(17,C,[38,46,50,58]),(18,A2,[38,46,51])):
+    riff(b,p,.42 if b!=17 else .34); add("mus",b*BAR,pad(ch,BAR+(.6 if b<18 else .3)),1.1); groove(b,.6 if b<18 else .8,1)
+add("low",16*BAR,war(),.7); add("fx",42.2,noise(1.5,250,3500,lambda t:np.sin(np.pi*np.clip(t/1.5,0,1))**2),.2)
+for k,m in(("izoh",74),("obuna",78)): add("fx",EV[k],oud(m,.9),.55); add("fx",EV[k],tek(),.35)
+add("fx",EV["press"],tek(),.5)
+for f,g in((1174.7,1),(2349.3,.5),(3520,.3),(1762,.35)): tt=T(1.6); add("fx",EV["press"]+.03,np.sin(2*np.pi*f*tt)*np.exp(-tt*(3+f/1500)),.16*g)
+for i in range(12): add("low",18*BAR+2*beat+i*beat/6,doum(),.12+.03*i)
+add("fx",DUR-1.37,noise(1.3,300,5000,lambda t:np.sin(np.pi*np.clip(t/1.3,0,1))**2),.22)
 # --- foley from the timeline
 def march(a,b,g,rate=4.8):
     t=a
