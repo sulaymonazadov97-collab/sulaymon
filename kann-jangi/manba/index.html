@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="uz"><head><meta charset="utf-8"><title>Kann tuzogʻi</title>
+<style>
+@font-face{font-family:Osw;font-weight:700;src:url(node_modules/@fontsource/oswald/files/oswald-latin-700-normal.woff2)}
+@font-face{font-family:Mon;font-weight:800;src:url(node_modules/@fontsource/montserrat/files/montserrat-latin-800-normal.woff2)}
+*{margin:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:#2a1a10}
+canvas{position:absolute;inset:0;width:1080px!important;height:1920px!important}
+#ui{position:absolute;inset:0;font-family:Osw;color:#FFF4DE}
+#ui>*{position:absolute}
+.sh{text-shadow:0 3px 0 rgba(30,12,4,.75),0 0 26px rgba(30,12,4,.75)}
+#vig{inset:0;background:radial-gradient(ellipse 75% 65% at 50% 52%,transparent 55%,rgba(20,8,2,.42) 100%),linear-gradient(180deg,rgba(24,10,4,.5) 0,transparent 36%,transparent 70%,rgba(24,10,4,.4) 95%)}
+#hook{left:84px;top:262px;line-height:1.08;font-size:112px}
+#hook div{transform-origin:0 60%;white-space:nowrap}
+.red{color:#FF6A4A}.gold{color:#FFC845}
+.panel{left:84px;line-height:1.12}.panel .n{font-size:58px;letter-spacing:4px}.panel .n{line-height:1}.panel .b{font-size:92px;line-height:1.1}.panel .s{font-size:50px;line-height:1.1}
+#leg{right:120px;font:800 30px Mon;top:246px;background:rgba(30,12,4,.72);padding:12px 20px;border-radius:10px}
+#sub{left:50%;transform:translateX(-50%);width:max-content;max-width:850px;bottom:424px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 17px;font:800 52px/1.25 Mon;background:rgba(26,11,4,.62);padding:12px 26px;border-radius:16px}#sub i{display:none}
+.tag{font:800 34px Mon;background:rgba(30,12,4,.82);padding:9px 20px;border-radius:9px;white-space:nowrap}
+#ttl{left:0;width:1080px;top:262px;text-align:center}#ttl .a{font-size:200px;line-height:1;letter-spacing:14px;padding-left:14px}#ttl .c{font-size:62px}
+#sub{z-index:3}#veil{inset:0;background:radial-gradient(ellipse at 50% 55%,#D9A66C,#A8703F)}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script src="timeline.js"></script></head><body>
+<div id="ui"><div id="vig"></div>
+<div id="hook" class="sh"><div>Gannibal</div><div><span class="red">80 ming</span> rimlikni</div><div><span class="gold">40 ming</span> askar</div><div>bilan yutdi</div><div class="gold" style="margin-top:14px">Qanday qilib?</div></div>
+<div id="pr" class="panel sh" style="top:262px"><div class="n red">RIM</div><div class="b"></div><div class="s">+ 6 000 otliq</div></div>
+<div id="pc" class="panel sh" style="top:842px"><div class="n gold">GANNIBAL</div><div class="b"></div><div class="s">+ 10 000 otliq</div></div>
+<div id="leg">1 figura = 100 askar</div>
+<div id="kl" class="panel sh" style="top:252px"><div class="n">LIVIY HISOBIDA</div><div class="b red"></div></div>
+<div id="kp" class="panel sh" style="top:440px"><div class="n">POLIBIY HISOBIDA</div><div class="b red"></div></div>
+<div id="ttl" class="sh"><div class="a gold">KANN</div><div class="c">mil. avv. 216-yil</div></div>
+<div class="tag" id="t0">Gallar va ispanlar</div><div class="tag" id="t1">Gannibal</div><div class="tag" id="t2">Afrikaliklar</div><div class="tag" id="t3">Afrikaliklar</div><div class="tag" id="t4">Gasdrubal otliqlari</div>
+<div id="sub" class="sh"></div><div id="veil"></div></div>
+<script type="module" src="scene.js"></script></body></html>
