@@ -1,0 +1,13 @@
+# ElevenLabs bergan so'z vaqtlaridan subtitr bo'laklarini yig'adi: data/subtitr.json va subtitr.srt
+import json,os
+R=os.path.dirname(os.path.abspath(__file__))
+raw="""Yevropa .16 .64|qo‘shinini .72 1.2|tor-mor 1.32 1.6|etgan 1.68 2/sulton 2.04 2.48|Amir 2.56 2.8|Temurga 2.88 3.44/asir 3.68 4|tushdi. 4.04 4.56/Amir 4.848 4.96|Temur 5.08 5.36|uni 5.52 5.68|nima 5.72 5.92|qildi? 5.96 6.48/Bu 6.72 6.88|Boyazid 7.04 7.44|Yildirim, 7.52 8.08/ya’ni 8.16 8.4|Chaqmoq. 8.64 9.28/Amir 9.44 9.68|Temur 9.76 10|talab 10.08 10.24|qo‘ydi: 10.32 10.8/Kamoh 10.88 11.2|qal’asini 11.24 11.68|ber, 11.8 12.16/Qora 12.2 12.4|Yusuf 12.44 12.72|xonadonini 12.8 13.28|chiqarib 13.36 13.68|yubor. 13.733 14.2/Boyazid 14.44 14.88|ko‘nmadi. 15.04 15.68/1402-yil, 16.032 17.28|Anqara 17.4 17.68|yaqini. 17.76 18.32/Amir 18.4 18.56|Temur 18.64 18.8|askarlari 18.88 19.36|xavotirda: 19.4 20.24/yo‘l 20.32 20.48|uzoq, 20.56 21.04|otlar 21.12 21.36|oriqlagan. 21.44 22.24/O‘ng 22.28 22.4|qanotda 22.48 22.88|Mironshoh, 22.987 23.6/chapda 23.72 24|Shohrux. 24.04 24.72/Safda 24.76 25.12|jangovar 25.2 25.76|fillar! 25.84 26.48/Abu 26.617 26.68|Bakr 26.72 26.96|Mirzo 27.04 27.36/raqibning 27.44 27.76|chap 27.84 28.08|qanotini 28.12 28.56|sindirdi. 28.613 29.2/Muhammad 29.28 29.6|Sulton 29.68 30.08|hamlaga 30.16 30.56|o‘tdi. 30.613 31.12/Boyazid 31.326 31.6|qurshovda 31.68 32.16|qolib, 32.2 32.64/asir 32.72 33.04|tushdi. 33.08 33.7/Shomiy 33.84 34.16|yozadi: 34.24 34.9/Amir 35.04 35.2|Temur 35.28 35.52|uning 35.6 35.76|bandini 35.84 36.16|yechtirdi, 36.24 37.04/shohona 37.12 37.6|to‘n 37.68 37.92|kiydirdi. 37.96 38.64/Hatto 38.773 39.04|eski 39.2 39.44|maqomini 39.52 40|qaytarmoqchi 40.027 40.64|edi. 40.76 41.18/Ammo 41.24 41.52|Boyazid 41.64 42.08|kasallikdan 42.32 42.96|vafot 43 43.36|etdi. 43.44 44/Keyingi 44.137 44.32|videoda 44.4 44.8|qaysi 44.88 45.12/sarkardani 45.16 45.68|ko‘rishni 45.72 46|xohlaysiz? 46.053 46.7/Izohlarda 46.76 47.2|yozing 47.24 47.6/va 47.68 47.92|obuna 48 48.24|bo‘ling! 48.32 48.85"""
+cues=[]
+for g in raw.split('/'):
+    ws=[(lambda a:{'w':a[0],'s':float(a[1]),'e':float(a[2])})(x.rsplit(' ',2)) for x in g.split('|')]
+    cues.append({'start':ws[0]['s']-.06,'end':ws[-1]['e']+.1,'words':ws})
+for a,b in zip(cues,cues[1:]): a['end']=round(min(max(a['end'],b['start']) if b['start']-a['end']<.35 else a['end'],b['start']),3)
+json.dump(cues,open(R+'/data/subtitr.json','w'),ensure_ascii=False,separators=(',',':'))
+f=lambda t:'%02d:%02d:%02d,%03d'%(t//3600,t//60%60,int(t)%60,round(t%1*1000)%1000)
+open(R+'/subtitr.srt','w').write('\n'.join(f"{i+1}\n{f(c['start'])} --> {f(c['end'])}\n{' '.join(w['w'] for w in c['words'])}\n" for i,c in enumerate(cues)))
+print(len(cues),'bo\'lak')

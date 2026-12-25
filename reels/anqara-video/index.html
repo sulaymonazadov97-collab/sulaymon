@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Anqara jangi, 1402</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import { CatmullRomCurve3, Vector3 } from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { clamp, createRng, lerp, noise2D, smoothstep as ease, TAU } from "/core/runtime/motion.js";
+import { resolveScene } from "/core/runtime/cinema.js";
+const {sin,cos,PI,hypot,abs,max,min,floor,exp}=Math;
+
+// ---------- Ma'lumot va shriftlar ----------
+const [geo,cues]=await Promise.all(["data/geo.json","data/subtitr.json"].map(u=>fetch(u).then(r=>r.json())));
+for(const [n,w,f] of [["Cinzel","700","cinzel-latin-700"],["Cinzel","900","cinzel-latin-900"],["Montserrat","800","montserrat-latin-800"]]){
+  const face=new FontFace(n,`url(fonts/${f}-normal.woff2)`,{weight:w});
+  document.fonts.add(await face.load());
+}
+const CINZEL='Cinzel, Georgia, serif', SANS='Montserrat, sans-serif';
+
+// Kamera nuqtalari: [x0,y0,z0,x1,y1,z1]. 5–7-sahnalar jang maydonida, qolgani xaritada.
+const shots=[
+  {start:0,    end:6.6,  title:"Asir sulton",  cam:[1500,1080,1.0, 1540,1060,1.16]},
+  {start:6.6,  end:9.35, title:"Yildirim",     cam:[1310,1180,.80, 1370,1170,.90]},
+  {start:9.35, end:15.75,title:"Talab",        cam:[1960,1130,1.22, 2075,1118,1.52]},
+  {start:15.75,end:22.25,title:"Anqara sari",  cam:[2010,1085,1.52, 1690,1060,1.74]},
+  {start:22.25,end:26.55,title:"Saf",          cam:[750,1130,.94, 750,1120,1.03], field:true},
+  {start:26.55,end:31.2, title:"Hamla",        cam:[815,1050,1.10, 760,1045,1.17], field:true},
+  {start:31.2, end:33.8, title:"Qurshov",      cam:[750,960,1.25, 750,860,1.62], field:true},
+  {start:33.8, end:38.7, title:"Afv",          cam:[1590,1040,1.3, 1570,1050,1.42]},
+  {start:38.7, end:44.05,title:"Maqom",        cam:[1330,1130,.84, 1330,1150,.94]},
+  {start:44.05,end:50,   title:"Savol",        cam:[1500,1080,1.12, 1620,1040,1.0]},
+];
+const stage=new ExplainerStage({id:"anqara-jangi",title:"Anqara jangi, 1402",duration:50,fps:30,bg:"#030202",aspect:"9:16",chapters:shots,
+  events:[
+    {t:.05,sfx:"sub_drop",gain:.6},{t:2.5,sfx:"whoosh",gain:.42},{t:3.72,sfx:"stamp",gain:.6},{t:4.8,sfx:"marker",gain:.4},
+    {t:6.55,sfx:"whoosh",gain:.5},{t:8.6,sfx:"sub_drop",gain:.75},{t:9.35,sfx:"paper_flip",gain:.5},
+    {t:10.88,sfx:"marker",gain:.5},{t:12.2,sfx:"marker",gain:.5},{t:15.04,sfx:"stamp",gain:.8},
+    {t:15.8,sfx:"paper_flip",gain:.45},{t:17.0,sfx:"whoosh",gain:.35},{t:20.3,sfx:"pop",gain:.35},{t:21.1,sfx:"pop",gain:.35},
+    {t:22.25,sfx:"sub_drop",gain:.55},{t:22.95,sfx:"stamp",gain:.4},{t:24.0,sfx:"stamp",gain:.4},{t:25.7,sfx:"sub_drop",gain:.5},
+    {t:26.9,sfx:"whoosh",gain:.6},{t:28.6,sfx:"stamp",gain:.8},{t:29.7,sfx:"whoosh",gain:.6},
+    {t:31.3,sfx:"riser",gain:.4},{t:33.08,sfx:"sub_drop",gain:.8},{t:36.24,sfx:"stamp",gain:.6},{t:37.2,sfx:"chime",gain:.35},
+    {t:38.75,sfx:"paper_flip",gain:.4},{t:41.6,sfx:"sub_drop",gain:.45},{t:44.05,sfx:"whoosh",gain:.5},{t:46.76,sfx:"pop",gain:.45},{t:48.0,sfx:"chime",gain:.4}
+  ]});
+stage.meta.bgm="docu_drone";
+
+const ink="#1b0d09",ivory="#fffcd7",gold="#f6d794";
+// Amir Temur tomoni ko'k, Usmoniylar tomoni zaytun-yashil. Hech qaysi belgida yarim oy va yulduz yo'q.
+const blue=["#071724","#174a6b","#3f86ab","#b5dbe2"], green=["#141604","#4b5320","#858c43","#dcdca4"], stone=["#1a1411","#5a4b41","#9c8974","#dccbb4"];
+
+// ---------- Chizish yordamchilari ----------
+function surface(w,h){const k=document.createElement("canvas");k.width=w;k.height=h;return k.getContext("2d",{willReadFrequently:true});}
+function paint(c,path,fill,stroke,width=1){
+  const p=typeof path==="string"?new Path2D(path):path;
+  if(fill){c.fillStyle=fill;c.fill(p);} if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke(p);}
+}
+function gradient(c,x,y,u,v,...s){const g=c.createLinearGradient(x,y,u,v);s.forEach((k,i)=>g.addColorStop(i/(s.length-1),k));return g;}
+function oval(c,x,y,w,h,f,s,k){const p=new Path2D();p.ellipse(x,y,max(0,w),max(0,h),0,0,TAU);paint(c,p,f,s,k);}
+function shadow(c,b=9,y=5){c.shadowColor="#090000ec";c.shadowBlur=b;c.shadowOffsetY=y;}
+const spline=p=>new CatmullRomCurve3(p.map(([x,y])=>new Vector3(x,y,0)));
+function etch(points,seed,rough=.17){
+  const r=createRng(seed),p=new Path2D();p.moveTo(...points[0]);
+  (function(){for(let i=1;i<points.length;i++)split(points[i-1],points[i]);})();
+  function split([x,y],[u,v]){
+    const d=hypot(u-x,v-y); if(d<3){p.lineTo(u,v);return;}
+    const s=(r()-.5)*rough*min(d,70),m=[(x+u)/2+(y-v)*s/d,(y+v)/2+(u-x)*s/d];
+    split([x,y],m);split(m,[u,v]);
+  }
+  return p;
+}
+const ringPath=(rings,seed,rough)=>{const p=new Path2D();rings.forEach((r,i)=>p.addPath(etch(r,seed+i,rough)));return p;};
+
+// ---------- Xarita: haqiqiy qirg'oqlar (Natural Earth), 85 px = 1° uzunlik, 110 px = 1° kenglik ----------
+const LL=(lon,lat)=>[(lon-14)*85,(49-lat)*110];
+const MW=3740,MH=2420;
+const landP=ringPath(geo.land,11,.16);
+// Relyef: niqob bo'yicha tog' tizmalari, yorug'lik shimoli-g'arbdan.
+function engrave(c,W,H,mask,waterTest,seed=6){
+  const image=c.getImageData(0,0,W,H),d=image.data,r=createRng(seed+815),m=mask.getImageData(0,0,W,H).data,row=new Float32Array(W);
+  for(let y=0,k=0;y<H;y++){let left=0;for(let x=0;x<W;x++,k++){
+    const i=4*k,q=m[i+3]/255,water=waterTest(d,i);
+    const a=noise2D(x*.006,y*.007,seed),b=noise2D(x*.022,y*.027,73),h=noise2D(x*.07+b*.84,y*.081+a,95),f=noise2D(x*.218,y*.24,38);
+    const tooth=r()+r()-1,stain=a*18+b*12+h*11+f*13+tooth*30,z=1-abs(.53*b+.38*h+.22*f),v=q*(z*z+.08*f+.04*tooth);
+    const slope=(v-left)+(v-row[x]);left=v;row[x]=v;
+    const chalk=clamp((v-.34)*2),light=water?4+stain*.45+a*5:stain+clamp(slope*226,-76,95)+chalk*72;
+    d[i]+=light;d[i+1]+=light*.93+chalk*30;d[i+2]+=light*.87+chalk*26;
+  }}
+  c.putImageData(image,0,0);
+}
+function ridges(c,chains){
+  for(const [pts,rad,str] of chains)for(const {x,y} of spline(pts).getSpacedPoints(110)){
+    const a=rad*(.8+.22*sin(x*.033)+.19*cos(y*.071)),g=c.createRadialGradient(x,y,0,x,y,a);
+    g.addColorStop(0,`rgba(255,255,255,${str})`);g.addColorStop(1,"#ffffff00");c.fillStyle=g;c.fillRect(x-a,y-a,2*a,2*a);
+  }
+}
+const firs=(()=>{const out=[];for(let i=0;i<9;i++){
+  const f=surface(28,34);oval(f,15,27,12,6,"#15090785");
+  paint(f,"M11 2 L20 19 17 18 23 29 10 26 1 29 6 17 3 19Z","#1b1a0e");
+  paint(f,"M11 3 L17 18 14 16 19 25 10 23 4 26 8 16 6 17Z",["#5c5827","#4c5026","#46401f"][i%3]);
+  paint(f,"M11 4 L12 14 8 14 10 17 5 23Z",["#d2c666","#676624","#a29841","#786832"][i%4]);out.push(f.canvas);}
+  return out;})();
+function grove(c,r,cx,cy,rx,ry,n,ok=()=>true){
+  const t=[];for(let i=0;i<n;i++){const a=TAU*r(),k=Math.sqrt(r()),x=cx+rx*k*cos(a),y=cy+ry*k*sin(a);
+    if(noise2D(x*.026,y*.029,784)+.59*noise2D(x*.096,y*.111,177)>k*k*.9-.3+r()*.3&&ok(x,y))t.push([x,y,2+r()*5]);}
+  for(const [x,y,s] of t.sort((a,b)=>a[1]-b[1]))c.drawImage(firs[floor(r()*9)],x-s,y-s*2,s*2,s*2.45);
+}
+function specks(c,W,H,n,seed){const r=createRng(seed);for(let i=0;i<n;i++){c.fillStyle=r()<.6?"#15080638":"#f4d6ad22";c.fillRect(r()*W,r()*H,.55+r()*2.8,.35+r()*1.6);}}
+const map=(()=>{
+  const c=surface(MW,MH);
+  c.fillStyle="#42564f";c.fillRect(0,0,MW,MH);
+  c.save();shadow(c,21,2);paint(c,landP,"#68191d","#321819",3);c.restore();
+  // Suv chizig'i: qirg'oqdan dengiz tomonga xira halqalar.
+  c.save();const sea=new Path2D();sea.rect(-9,-9,MW+18,MH+18);sea.addPath(landP);c.clip(sea,"evenodd");
+  paint(c,landP,null,"#8faa8722",34);paint(c,landP,null,"#96bb9f2b",13);c.restore();
+  paint(c,landP,null,"#b3a98a",1.7);
+  paint(c,ringPath(geo.lakes,60,.2),"#42564f","#999878",1.4);
+  const mask=surface(MW,MH),L=(...a)=>a.map(p=>LL(...p));
+  ridges(mask,[
+    [L([30.2,40.6],[33,41.3],[36,40.9],[38.5,40.6],[41.5,40.9]),74,.13],          // Pontiy
+    [L([29.3,36.9],[31.2,37.2],[33.2,36.8],[34.8,37.4],[36.6,38],[38.6,38.1],[41,38.2],[43.6,38]),84,.13], // Tavr
+    [L([37.5,39.4],[39.6,39.3],[41.6,39.6],[43.8,39.6]),80,.10],
+    [L([38.6,44],[41.5,43.4],[44,42.7],[46.6,42],[48.4,41]),92,.16],               // Kavkaz
+    [L([44.6,37],[46.6,35],[49,33],[51.6,31]),105,.12],                            // Zagros
+    [L([48.6,38],[50.6,36.7],[53,36],[55.6,37]),70,.13],
+    [L([22.6,42.9],[24.6,42.7],[26.8,42.7]),58,.10],[L([19.6,42.6],[20.9,40.6],[21.7,39]),70,.10],
+    [L([22.5,45.4],[24.6,45.5],[26,46.5],[24.6,48]),80,.12],[L([35.8,33.4],[36.2,34.6]),44,.1]
+  ]);
+  engrave(c,MW,MH,mask,(d,i)=>d[i+1]>d[i]);
+  for(const [i,l] of geo.rivers.entries()){const p=etch(l,300+i,.24);paint(c,p,null,"#250c0d79",4.6);paint(c,p,null,"#768379ae",2.9);paint(c,p,null,"#3c5551",1.9);}
+  const r=createRng(5),onLand=surface(1,1),ok=(x,y)=>onLand.isPointInPath(landP,x,y,"evenodd");
+  for(const [lo,la,rx,ry] of [[31.5,41,170,34],[35,41.3,150,30],[39,40.8,150,28],[29.6,39.6,110,55],[30.6,37.4,120,40],[34,37.1,110,34],[25,42.6,150,50],[22,41.2,110,80],[43,42.6,150,50],[27.8,41.6,70,36]]){
+    const [x,y]=LL(lo,la);grove(c,r,x,y,rx,ry,rx*ry*.16,ok);
+  }
+  specks(c,MW,MH,210000,9);
+  return c.canvas;
+})();
+// Hududlar alohida qatlam: yozilishi va so'nishi mumkin.
+function wash(rings,col,rim,seed){
+  const c=surface(MW,MH),p=ringPath(rings,seed,.3);
+  c.save();c.clip(landP,"evenodd");
+  c.globalAlpha=.62;paint(c,p,col);c.globalAlpha=1;
+  c.save();c.clip(p,"evenodd");paint(c,p,null,rim+"30",40);paint(c,p,null,rim+"45",18);c.restore();
+  paint(c,p,null,"#120a06",7);paint(c,p,null,rim,2.6);c.restore();
+  return c.canvas;
+}
+const washOttoman=wash(geo.ottoman,"#4c7424","#dcdca4",901),washTimur=wash(geo.timur,"#1c5c86","#b5dbe2",950);
+
+// ---------- Jang maydoni: sxematik tekislik ----------
+const FW=1500,FH=2300;
+const brook=[[1500,470],[1330,520],[1240,610],[1215,700],[1295,800],[1330,930],[1290,1080],[1345,1240],[1330,1400],[1410,1560],[1500,1640]];
+const field=(()=>{
+  const c=surface(FW,FH);
+  c.fillStyle="#6d221f";c.fillRect(0,0,FW,FH);
+  const g=c.createRadialGradient(750,1050,120,750,1050,900);g.addColorStop(0,"#8a3a2a");g.addColorStop(1,"#4c1216");c.fillStyle=g;c.fillRect(0,0,FW,FH);
+  const mask=surface(FW,FH);
+  ridges(mask,[[[[ -60,560],[180,470],[420,400],[750,360],[1080,400],[1560,300]],120,.13],[[[-40,900],[60,1120],[30,1420],[-40,1700]],110,.1],[[[1480,760],[1500,1100],[1470,1300]],80,.08],[[[-50,1800],[400,1760],[900,1840],[1560,1780]],110,.1]]);
+  engrave(c,FW,FH,mask,()=>false,21);
+  const p=etch(brook,77,.22);paint(c,p,null,"#250c0d99",26);paint(c,p,null,"#839a8c",18);paint(c,p,null,"#48655f",14);paint(c,p,null,"#a7b6a15e",2);
+  const r=createRng(31);
+  for(const [x,y,a,b] of [[190,560,150,60],[1140,470,140,40],[90,1330,70,170],[1420,900,60,120],[640,450,160,36],[300,1740,240,60],[1080,1760,240,60]])grove(c,r,x,y,a,b,a*b*.12);
+  specks(c,FW,FH,90000,12);
+  return c.canvas;
+})();
+
+// ---------- Portretlar (shartli o'yma chizma) ----------
+function bust(c,who){
+  const T=who==="temur",dark="#24100a",mid=T?"#a8744f":"#a97a55",bone="#ecd0a0",white="#fffbe0",shade="#7d4229";
+  const draw=(p,f,s,w)=>paint(c,p,f,s,w),line=(p,s=dark,w=1)=>draw(p,null,s,w);
+  const [k0,k1,k2,k3]=T?blue:green;
+  c.save();c.lineJoin=c.lineCap="round";
+  // Yelka va chopon
+  draw("M-92 152 Q-88 120 -56 111 L-24 102 24 102 56 111 Q88 120 92 152Z",gradient(c,-90,110,90,150,k2,k1,k0),dark,2.6);
+  for(let i=0;i<9;i++)line(`M${-82+i*9} ${148-i*1.5} q3 -16 ${10-i*.6} -26`,k3+"55",1.1);
+  for(let i=0;i<9;i++)line(`M${82-i*9} ${148-i*1.5} q-3 -16 ${-10+i*.6} -26`,k0,1.3);
+  draw("M-28 101 L-44 112 Q-24 138 -8 153 H8 Q24 138 44 112 L28 101 0 132Z",gradient(c,-40,100,40,150,"#fff2b6","#d29a4b","#7c4a1c"),dark,1.7);
+  for(let i=0;i<5;i++){const u=i/5;oval(c,lerp(-36,-9,u),lerp(113,145,u),2,2,dark);oval(c,lerp(36,9,u),lerp(113,145,u),2,2,dark);}
+  // Bosh: uch chorak burilish, yorug'lik chapdan
+  draw("M-35 62 Q-37 38 -26 30 L26 30 Q37 38 35 62 Q35 80 26 93 Q14 108 0 109 Q-14 108 -26 93 Q-35 80 -35 62Z",bone,dark,2.2);
+  draw("M10 30 L26 30 Q37 38 35 62 Q35 80 26 93 Q14 108 2 109 Q18 92 19 76 L24 60 16 50Z",mid);
+  draw("M27 34 Q36 44 34 64 Q33 82 22 95 Q30 78 28 62Z",shade);
+  draw("M-29 44 Q-20 36 -4 38 L6 46 -8 48 -22 48Z M-30 66 Q-24 74 -14 74 L-10 80 -22 86 -30 76Z M-3 52 L3 53 5 72 0 77 -4 70Z",white);
+  // Quloq
+  draw("M34 55 Q43 50 42 63 Q40 74 33 74Z",mid,dark,1.5);line("M36 58 Q40 58 38 66",dark,1.2);
+  // Qosh va ko'z
+  if(T){
+    draw("M-31 54 Q-20 45 -7 51 L-7 54 Q-19 50 -30 57Z M29 53 Q19 45 6 51 L6 54 Q18 50 28 56Z",dark);
+    draw("M-28 61 Q-19 54 -8 61 Q-18 65 -28 61Z M27 60 Q18 54 7 61 Q17 65 27 60Z",white,dark,1.5);
+  }else{
+    draw("M-32 52 Q-21 42 -6 51 L-7 55 Q-19 48 -31 56Z M30 51 Q19 42 5 51 L6 55 Q18 48 29 55Z",dark);
+    draw("M-28 60 Q-18 51 -8 61 Q-18 67 -28 60Z M27 59 Q17 51 7 61 Q17 67 27 59Z",white,dark,1.5);
+  }
+  for(const x of [-17,16]){oval(c,x,60,3.5,3.7,dark);oval(c,x-1.1,58.8,1,1,white);}
+  line("M-28 67 Q-19 71 -10 67 M9 67 Q18 71 26 66 M-9 57 Q-7 50 -9 46 M8 57 Q7 50 9 46",shade,1.2);
+  // Burun
+  draw("M4 52 Q9 66 11 74 Q9 81 1 80 L-1 77 5 74Z",shade);
+  line("M-3 53 Q-5 68 -9 74 Q-9 80 -2 79 Q3 83 9 79 Q12 75 9 71",dark,1.6);
+  oval(c,-4.6,78,1.6,1,dark);oval(c,5.6,78,1.6,1,dark);
+  for(let i=0;i<8;i++)line(`M${22+i*1.2} ${63+i*3.3} l-7 5`,dark+"66",.9);
+  // Soqol va mo'ylov: Amir Temurda ponasimon, Boyazidda keng
+  const hair=T?"#3a1c12":"#2c1a10",glint=T?"#a5623a":"#8d6b45";
+  const beard=T?"M-33 74 Q-30 88 -20 92 Q-12 86 0 87 Q12 86 20 92 Q31 88 33 74 Q35 96 22 110 Q12 124 1 136 Q-11 124 -22 110 Q-35 96 -33 74Z"
+               :"M-35 66 Q-33 84 -22 90 Q-12 85 0 86 Q12 85 22 90 Q33 84 35 66 Q43 96 32 114 Q19 131 0 132 Q-19 131 -32 114 Q-43 96 -35 66Z";
+  draw(beard,hair,dark,1.8);
+  c.save();c.clip(new Path2D(beard));const r=createRng(who);
+  for(let i=0;i<120;i++){const x=(r()*2-1)*38,y=72+r()*56,p=x*(T?-.16:.05);line(`M${x} ${y} q${p*.6+r()*2-1} 6 ${p} ${9+r()*6}`,x<4&&r()<.62?glint:dark,.7+r()*.8);}
+  c.restore();
+  draw("M-8 92 Q0 89 8 92 Q5 97 0 97 Q-5 97 -8 92Z","#8d3f30",dark,1);
+  const mst=T?"M0 83 Q-9 80 -17 87 Q-25 96 -28 108 Q-19 99 -12 93 Q-5 90 0 88 Q5 90 12 93 Q19 99 28 108 Q25 96 17 87 Q9 80 0 83Z"
+             :"M0 83 Q-10 79 -20 87 Q-27 91 -33 89 Q-25 99 -12 94 Q-5 90 0 88 Q5 90 12 94 Q25 99 33 89 Q27 91 20 87 Q10 79 0 83Z";
+  draw(mst,hair,dark,1);line("M-3 85 Q-14 84 -23 95 M-5 87 Q-13 88 -19 94 M4 85 Q13 84 20 91",glint,1);
+  if(T){
+    // Uchli dubulg'a-toj: po'lat qubba, tilla hoshiya, mo'yna va patlar
+    const steel=gradient(c,-36,0,36,0,"#7f98a3","#f2f6ea","#93aab0","#40545e","#22303a");
+    draw("M-35 38 Q-37 8 -14 -14 Q-5 -23 -2 -38 L2 -38 Q5 -23 14 -14 Q37 8 35 38Z",steel,dark,2.4);
+    for(const x of [-24,-12,0,12,24])line(`M${x*1.3} 34 Q${x*1.15} 4 ${x*.22} -20`,"#22303a99",1.3);
+    line("M-20 30 Q-20 6 -7 -12",white+"bb",2.4);
+    draw("M-2.6 -36 Q0 -58 2.6 -36Z","#f6d794",dark,1.2);oval(c,0,-38,4.4,4.4,gold,dark,1.4);
+    const feather=(x,h,w)=>{draw(`M${x} 22 Q${x-w} ${22-h*.6} ${x+w*.2} ${22-h} Q${x+w*1.1} ${22-h*.5} ${x} 22Z`,gradient(c,x,22-h,x,22,"#fffbe0","#d9c69a","#7b5a33"),dark,1.2);
+      for(let i=1;i<7;i++)line(`M${x+w*.05} ${22-h*i/7} l${-w*.45} -5 M${x+w*.05} ${22-h*i/7} l${w*.45} -5`,"#7b5a3388",.8);line(`M${x} 22 L${x+w*.15} ${22-h}`,shade,.9);};
+    feather(30,54,10);feather(24,64,11);
+    draw("M-37 40 Q0 20 37 40 L37 28 Q0 8 -37 28Z",gradient(c,-37,0,37,0,"#d49b48","#fff3b9","#c98b3b","#ffe6a0","#8a5722"),dark,1.8);
+    for(let i=-3;i<=3;i++)oval(c,i*9.6,24+abs(i)*2.1,i%2?2.4:3.6,i%2?2.4:3.6,i%2?"#fffbe0":"#1d6f8c",dark,1);
+    oval(c,24,22,5,6,"#1d6f8c",dark,1.4);oval(c,22.6,20,1.4,1.6,white);
+    // Mo'yna hoshiya
+    draw("M-40 44 Q0 18 40 44 L40 36 Q0 11 -40 36Z","#4b2a18",dark,2.2);
+    const f=createRng(4);for(let i=0;i<130;i++){const u=f(),x=lerp(-39,39,u),y=39-13*(1-(2*u-1)**2)+(f()-.5)*6;line(`M${x} ${y-1.5} l${(f()-.5)*5+(u-.5)*4} ${2.5+f()*2}`,["#6b4026","#9a6a42","#d0a676","#2b150c"][floor(f()*4)],1.5);}
+  }else{
+    // Katta salla: o'ralgan mato, ichida qirrali qizil kuloh
+    draw("M-16 -14 Q-15 -36 0 -40 Q15 -36 16 -14Z",gradient(c,-16,0,16,0,"#b14b3a","#7a2320","#3b0d0e"),dark,2);
+    for(const x of [-9,-3,3,9])line(`M${x} -13 Q${x*.9} -30 ${x*.25} -39`,"#3b0d0e",1.2);
+    const roll="M-37 40 Q-59 34 -56 10 Q-52 -14 -24 -19 Q0 -24 24 -19 Q52 -14 56 10 Q59 34 37 40 Q0 24 -37 40Z";
+    draw(roll,gradient(c,-56,-10,56,36,"#fffdf0","#efe3c4","#bfa67c","#7a6143"),dark,2.4);
+    c.save();c.clip(new Path2D(roll));
+    for(let i=0;i<13;i++){const u=i/12;line(`M${lerp(-66,18,u)} ${lerp(26,-30,u)} Q${lerp(-24,46,u)} ${lerp(30,-20,u)} ${lerp(2,70,u)} ${lerp(52,10,u)}`,i%2?"#7a614399":"#fffdf0",i%2?1.7:1.3);}
+    for(let i=0;i<7;i++)line(`M${-54+i*5} ${20-i*7} Q${-20+i*6} ${-6-i*3} ${22+i*5} ${-22+i*2}`,"#5d452b66",1.2);
+    c.restore();
+    // Sarg'ish-yashil jig'a
+    draw("M0 6 L7 15 0 25 -7 15Z","#2f7a4a",dark,1.4);oval(c,0,15,10,12,null,gold,2.4);line("M-2 11 L1 9",white,1.4);
+    draw("M-1 3 Q-12 -22 2 -52 Q14 -24 3 3Z",gradient(c,0,-50,0,4,"#fffbe0","#cdb784","#6f542f"),dark,1.3);line("M1 2 Q-1 -24 2 -48",shade,1);
+  }
+  c.restore();
+}
+function silhouette(kind){
+  const c=surface(600,600);c.translate(300,180);c.scale(3,3);
+  c.fillStyle="#0c0807";
+  const body=new Path2D("M-92 134 Q-88 104 -56 98 L-22 90 -24 78 Q-34 62 -33 44 L-33 26 33 26 33 44 Q34 62 24 78 L22 90 56 98 Q88 104 92 134Z");
+  c.fill(body);
+  c.fill(new Path2D(["M-36 34 Q-38 4 -12 -14 L0 -46 12 -14 Q38 4 36 34Z","M-35 34 Q-60 28 -54 4 Q-46 -20 0 -22 Q46 -20 54 4 Q60 28 35 34Z","M-36 34 Q-38 -10 0 -14 Q38 -10 36 34 L46 60 36 66 -36 66 -46 60Z M-3 -12 L0 -40 3 -12Z"][kind]));
+  return c.canvas;
+}
+function grainTo(c,W,H,r,amt){const im=c.getImageData(0,0,W,H),d=im.data;
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){if(!d[i+3])continue;
+    const n=(noise2D(x*.028,y*.037,583)*18+noise2D(x*.108,y*.116,71)*15+(r()+r()-1)*38)*amt*(d[i]>177?.4:1);d[i]+=n;d[i+1]+=n;d[i+2]+=n;}
+  c.putImageData(im,0,0);}
+// Portret taxtachasi: olti burchakli emal, ustida o'yma portret, pastda ism lavhasi.
+const DW=984,DH=900,DY=88;       // 88 birlik yuqoriga salla va pat uchun joy
+const pent="M0 0 L117 79 94 161 -94 161 -117 79Z";
+function die(who,[dark,base,light,rim],draw){
+  const c=surface(DW,DH),r=createRng(who);c.translate(492,DY*3);c.scale(3,3);
+  const metal=gradient(c,-110,14,122,165,ink,rim,base,dark,"#fff0b4",base,ink);
+  paint(c,pent,gradient(c,-115,29,105,127,dark,base,light,base,dark),"#110805",7);paint(c,pent,null,metal,3.4);
+  c.save();c.translate(0,7);c.scale(.945,.945);paint(c,pent,null,dark,3);paint(c,pent,null,rim,.68);c.restore();
+  c.save();c.clip(new Path2D(pent));c.globalAlpha=.34;
+  for(let i=0;i<30;i++){c.save();c.translate(0,86);c.rotate(TAU*i/30);paint(c,"M-2 -44 L0 -130 2 -44Z",rim);c.restore();}
+  for(let k=0;k<3;k++)oval(c,0,86,58+k*22,58+k*22,null,rim,.8);
+  c.restore();
+  c.save();shadow(c,14,6);
+  const q=surface(DW,DH);q.translate(492,DY*3);q.scale(3,3);draw(q);
+  c.setTransform(1,0,0,1,0,0);c.drawImage(q.canvas,0,0);c.restore();
+  const plate="M-149 145 H149 V206 H-149Z";
+  paint(c,plate,gradient(c,-110,210,112,144,light,base,dark,base,light,base),ink,5);paint(c,plate,null,metal,3.6);
+  paint(c,"M-144 201 V150 H144",null,rim,1.5);paint(c,"M144 150 V201 H-144",null,dark,2.4);
+  grainTo(c,DW,DH,r,1);
+  return c.canvas;
+}
+const dies={
+  "AMIR TEMUR":die("temur",blue,c=>bust(c,"temur")),
+  "BOYAZID":die("boyazid",green,c=>bust(c,"boyazid")),
+};
+const mystery=[0,1,2].map(k=>die("sir"+k,stone,c=>{const s=silhouette(k);c.drawImage(s,-100,-42,200,200);}));
+// Boyazid ustiga tushadigan tilla to'n
+const robe=(()=>{
+  const c=surface(DW,DH);c.translate(492,DY*3);c.scale(3,3);c.lineJoin="round";
+  const p="M-98 146 Q-98 112 -62 104 L-30 96 Q-30 118 -9 146Z M98 146 Q98 112 62 104 L30 96 Q30 118 9 146Z";
+  paint(c,p,gradient(c,-95,95,95,150,"#fff4bd","#e0a848","#b4741f","#ffe08a","#9c5f18"),ink,2.4);
+  c.save();c.clip(new Path2D(p));
+  for(let y=100;y<150;y+=10)for(let x=-96;x<=96;x+=12){c.save();c.translate(x+(y/10%2)*6,y);paint(c,"M0 -4 L3.4 0 0 4 -3.4 0Z","#8a3a1c",'#fff4bd',.6);c.restore();}
+  c.restore();
+  paint(c,"M-62 104 L-30 96 Q-30 118 -9 146 L-19 146 Q-40 122 -44 108Z M62 104 L30 96 Q30 118 9 146 L19 146 Q40 122 44 108Z","#fbf4dc",ink,1.6);
+  for(const s of [-1,1])for(let i=0;i<6;i++){const u=i/5;paint(c,`M${s*lerp(42,15,u)} ${lerp(105,142,u)} l0 5`,null,"#3a1c12",2);}
+  grainTo(c,DW,DH,createRng(8),.8);return c.canvas;
+})();
+
+// ---------- Matn ----------
+function legend(st,text,x,y,size,maxWidth,role,o={}){
+  st.drawText(text,x,y,{align:"center",baseline:"middle",family:CINZEL,weight:900,letterSpacing:size*.03,size,maxWidth,role,color:gold,
+    strokeColor:"#1d0a06",strokeWidth:size*.15,shadowColor:"#0a0201",shadowBlur:8,...o});
+}
+// Sarlavha: tepada, ovozsiz ko'rganda ham hikoya tushunarli bo'lsin
+function headline(st,lines,t,on,off=1e9,y=330,size=82){
+  const a=ease(on,on+.18,t)*(1-ease(off-.16,off,t));if(a<=.01)return;
+  const c=st.ctx,k=1+.16*(1-ease(on,on+.26,t));
+  c.save();c.globalAlpha=a;
+  const h=lines.length*size*1.16+90,g=c.createLinearGradient(0,y-h/2-50,0,y+h/2+50);
+  g.addColorStop(0,"#07030300");g.addColorStop(.28,"#070303b8");g.addColorStop(.72,"#070303b8");g.addColorStop(1,"#07030300");
+  c.fillStyle=g;c.fillRect(0,y-h/2-50,st.W,h+100);
+  c.translate(540,y);c.scale(k,k);
+  lines.forEach((s,i)=>legend(st,s,0,(i-(lines.length-1)/2)*size*1.16,size,880,"headline",{color:i%2?ivory:"#ffd877"}));
+  c.restore();
+}
+function captions(st,t){
+  const q=cues.find(k=>t>=k.start&&t<k.end);if(!q)return;
+  const c=st.ctx,size=50,gap=15;c.save();c.font=`800 ${size}px ${SANS}`;
+  const ws=q.words.map(w=>({...w,m:c.measureText(w.w).width}));c.restore();
+  const wide=r=>r.reduce((s,w)=>s+w.m+gap,-gap);let rows=[ws];
+  if(wide(ws)>800){let best=1e9;for(let k=1;k<ws.length;k++){const v=max(wide(ws.slice(0,k)),wide(ws.slice(k)));if(v<best){best=v;rows=[ws.slice(0,k),ws.slice(k)];}}}
+  const a=ease(q.start,q.start+.08,t),y0=1432-(rows.length-1)*32;
+  rows.forEach((row,j)=>{let x=540-(row.reduce((s,w)=>s+w.m+gap,-gap))/2;const y=y0+j*66;
+    for(const w of row){st.drawText(w.w,x,y,{size,weight:800,family:SANS,baseline:"middle",alpha:a,role:"caption",
+      color:t>=w.s-.04&&t<w.e+.08?"#ffd34d":"#ffffff",strokeColor:"#0b0504",strokeWidth:13,shadowBlur:10,shadowColor:"#000"});x+=w.m+gap;}});
+}
+function note(st,text,a=1,y=1560){st.drawText(text,540,y,{size:26,weight:800,family:SANS,align:"center",baseline:"middle",alpha:.8*a,color:"#e9d6b4",strokeColor:"#0b0504",strokeWidth:6,role:"note"});}
+
+// ---------- Belgilar ----------
+function commander(st,name,x,y,s,o={}){
+  const c=st.ctx;c.save();c.translate(x,y);c.scale(s,s);c.globalAlpha*=o.alpha??1;
+  if(o.filter)c.filter=o.filter;
+  const put=im=>c.drawImage(im,-164,-102-DY-0,328,300);
+  c.save();shadow(c,16,8);put(o.im||dies[name]);c.restore();
+  if(o.robe>0){c.save();c.globalAlpha*=ease(0,.35,o.robe);c.translate(0,-46*(1-ease(0,1,o.robe)));put(robe);c.restore();
+    // To'n ism lavhasi ortida qolsin
+    c.save();c.beginPath();c.rect(-151,42,302,64);c.clip();put(o.im||dies[name]);c.restore();}
+  c.filter="none";
+  if(name)st.drawText(name,0,74.5,{align:"center",baseline:"middle",family:CINZEL,weight:900,size:30,maxWidth:262,letterSpacing:1,role:"commander",
+    color:o.dim?"#b9aa93":gradient(c,0,58,0,90,"#f9d180","#fffbd0","#f4d693","#dda456"),strokeColor:"#1d0a06",strokeWidth:3.4});
+  c.restore();
+}
+function link(c,flat){
+  const g=gradient(c,-13,-9,13,9,"#3a3f42","#e8eceb","#6c757a","#cfd6d6","#2b3033");
+  if(flat){paint(c,"M-13 -3.4 H13 Q17 0 13 3.4 H-13 Q-17 0 -13 -3.4Z",g,"#0c0a0a",1.6);}
+  else{const p=new Path2D();p.ellipse(0,0,16,9.6,0,0,TAU);p.ellipse(0,0,9,3.8,0,0,TAU,true);paint(c,p,g,"#0c0a0a",1.6);}
+}
+// Portret atrofidagi zanjir: p=0..1 yopiladi, burst>0 bo'lsa uzilib sochiladi
+function chain(c,cx,cy,rx,ry,p,burst=0,k=1){
+  const n=2*Math.round(PI*(rx+ry)/(52*k)),r=createRng(17);
+  for(let i=0;i<n;i++){
+    const j=i<n/2?i:n-1-i,vx=r()-.5,vy=r(),sp=(r()-.5)*9;
+    if(j/(n/2)>p)continue;
+    const a=PI/2+TAU*(i+.5)/n,b=burst;
+    c.save();c.globalAlpha*=1-ease(.45,1,b);
+    c.translate(cx+rx*cos(a)+b*(cos(a)*260+vx*260),cy+ry*sin(a)+b*(sin(a)*120-vy*160)+b*b*760);
+    c.rotate(Math.atan2(ry*cos(a),-rx*sin(a))+b*sp);c.scale(k,k);shadow(c,6,4);link(c,i%2);c.restore();
+  }
+}
+function city(st,name,x,y,z,o={}){
+  const c=st.ctx,brass=gradient(c,-19,-12,20,1,"#a5682b","#ffedaa","#d19a4e","#ffe6a3","#ae773a"),s=o.size||30;
+  c.save();c.translate(x,y);c.scale(1/z,1/z);c.globalAlpha*=o.alpha??1;
+  c.save();c.scale(s/24,s/24);shadow(c,4,2);
+  if(o.fort)paint(c,"M-26 0 V-23 H-22 V-18 H-18 V-23 H-14 V-18 H-10 V-23 H-6 V-13 H6 V-23 H10 V-18 H14 V-23 H18 V-18 H22 V-23 H26 V0 H6 V-4 Q0 -16 -6 -4 V0Z",brass,ink,1.8);
+  else{paint(c,"M-15 0 V-11 Q-15 -23 0 -29 Q15 -23 15 -11 V0Z M15 0 V-25 L18 -31 21 -25 V0Z M-21 0 V-25 L-18 -31 -15 -25 V0Z",brass,ink,1.6);paint(c,"M-4 0 V-7 Q0 -13 4 -7 V0Z",ink);}
+  c.restore();
+  st.drawText(name,o.dx||0,o.dy??s*.75,{align:"center",baseline:"middle",family:CINZEL,weight:900,size:s,role:"city",color:"#ffdf8f",strokeColor:"#1d0a06",strokeWidth:5.5});
+  c.restore();
+}
+// Bayroqlar shartli: Amir Temurda uch halqali ko'k bayroq, Boyazidda bir rangli yashil bayroq va ot dumli tug'
+function standard(c,x,y,s,temur,t,tilt=0,alpha=1){
+  const [dark,base,light,rim]=temur?blue:green;
+  c.save();c.globalAlpha*=alpha;c.translate(x,y);c.scale(s,s);c.rotate(sin(t*3+x)*.02+tilt);
+  const brass=gradient(c,-6,0,7,0,"#623611","#fff0a8","#bc7937","#784418");
+  const wave=i=>sin(t*5.2-i*1.25)*i*1.9,N=7,L=temur?88:94,top=[],bot=[];
+  for(let i=0;i<=N;i++){const u=i/N;top.push([3+u*L,-122+wave(i)+u*(temur?0:15)]);bot.push([3+u*L,-68+wave(i)-u*(temur?0:15)]);}
+  const f=new Path2D();f.moveTo(...top[0]);top.forEach(q=>f.lineTo(...q));
+  if(temur)f.lineTo(3+L*.74,-95+wave(5));
+  [...bot].reverse().forEach(q=>f.lineTo(...q));f.closePath();
+  c.save();shadow(c,7,5);paint(c,f,gradient(c,0,0,L,0,base,light,base,light,dark),ink,2.4);c.restore();paint(c,f,null,rim,1.3);
+  if(temur)for(const [u,v] of [[26,-106],[46,-106],[36,-89]])oval(c,u,v+wave(u/L*N),6.6,6.6,null,"#ffe9a6",3.2);
+  else {c.save();c.clip(f);for(let i=1;i<4;i++)paint(c,`M4 ${-122+i*13.5} Q50 ${-118+i*12+wave(4)} 98 ${-96+wave(6)}`,null,dark+"88",1.4);c.restore();}
+  paint(c,"M-3 0 V-146 H3 V0Z",brass,ink,1.4);
+  // Ot dumi: ikkala qo'shinda ham bo'lgan umumiy harbiy belgi
+  const h=createRng(9);for(let i=0;i<16;i++){const u=(h()-.5)*13;paint(c,`M0 -142 Q${u-5} -132 ${u-8+sin(t*4+i)*2} ${-116+h()*9}`,null,temur?["#d8d2bd","#8b8371"][i%2]:["#1f130c","#5b3a22"][i%2],1.7);}
+  oval(c,0,-149,6,6,brass,ink,1.4);paint(c,"M-2.5 -154 L0 -168 2.5 -154Z",brass,ink,1.1);
+  oval(c,0,0,9,4,brass,ink,1.2);c.restore();
+}
+function rank(temur,seed){
+  const [dark,base,light,rim]=temur?blue:green,r=createRng(seed),c=surface(432,240);c.translate(216,134);c.scale(4,4);
+  oval(c,1,6,50,19,"#18040552");
+  for(let j=-1;j<=1;j++)for(let i=-5;i<=5;i++){
+    c.save();c.translate(i*8.3+(j===0?1:0)+r()*1.8,j*10+r()*3-1.5);oval(c,1,4,5,3,"#160704bf");
+    if(r()>.4)paint(c,"M3 -3 L4 -17 4 -6",null,"#ecd091",.85);
+    paint(c,"M-4 -4 Q0 -9 4 -4 L4 3 H-4Z",base,ink,1);
+    if(temur){oval(c,0,-6,2.8,3,"#5f7480",ink,.8);paint(c,"M-1 -8 L0 -12 1 -8Z","#dfe8e4");oval(c,-.9,-7,1.5,1.1,"#eef3ea");}
+    else{oval(c,0,-6.4,3.5,2.7,"#e9dfc2",ink,.8);oval(c,-1,-7.3,1.6,1,"#fffdf0");}
+    paint(c,"M-4 0 Q-4 -5 0 -4 Q4 -4 3 1 Q3 6 -1 5 Q-4 5 -4 0",gradient(c,-4,-3,3,3,rim,light,base,dark),dark,.86);oval(c,-.4,.2,1,1,gold);c.restore();
+  }
+  return c.canvas;
+}
+const ranks=[rank(false,327),rank(true,162)];
+function cohort(c,x,y,s,temur,angle=0,alpha=1){c.save();c.globalAlpha*=alpha;c.translate(x,y);c.rotate(angle);c.scale(s,s);c.drawImage(ranks[+temur],-54,-34,108,60);c.restore();}
+function elephant(c,x,y,s,t,flip=1){
+  const w=sin(t*4+x)*2.2,skin=gradient(c,0,-50,0,14,"#b9aea2","#857a72","#4c4440");
+  c.save();c.translate(x,y);c.scale(s*flip,s);oval(c,0,17,46,10,"#12050499");c.lineJoin="round";
+  for(const [u,k] of [[-24,w],[14,-w]])paint(c,`M${u} -8 L${u+k} 17 h11 L${u+13} -8Z`,"#5d544e",ink,1.8);
+  paint(c,"M-37 -16 Q-46 -4 -42 6",null,"#4c4440",3);
+  paint(c,"M-38 -10 Q-40 -39 -12 -42 Q10 -46 26 -36 Q30 -46 42 -42 Q56 -36 54 -20 Q55 -4 60 6 Q64 12 70 8 L72 12 Q62 21 54 11 Q47 0 44 -10 L32 -4 28 4 -34 4Z",skin,ink,2.2);
+  for(const [u,k] of [[-33,-w],[6,w]])paint(c,`M${u} -4 L${u+k} 18 h13 L${u+15} -4Z`,skin,ink,1.8);
+  paint(c,"M26 -34 Q12 -30 16 -12 Q24 -4 32 -14 Q36 -26 26 -34Z","#9c9087",ink,1.7);
+  oval(c,43,-29,2,2,ink);paint(c,"M46 -12 Q58 -8 66 -14 Q58 -2 45 -6Z","#fffbe0",ink,1.4);
+  paint(c,"M-28 -40 H16 L20 -16 H-32Z",gradient(c,-30,0,20,0,blue[1],blue[2],blue[1]),ink,1.8);paint(c,"M-31 -20 H19",null,gold,2.6);
+  paint(c,"M-22 -42 V-64 H10 V-42Z","#8a5a2c",ink,1.8);paint(c,"M-22 -56 H10 M-22 -49 H10",null,"#e6b765",1.6);
+  for(const u of [-14,2]){oval(c,u,-70,4.4,4.6,"#d9b48a",ink,1.2);paint(c,`M${u-5} -72 Q${u} -84 ${u+5} -72Z`,"#dfe8e4",ink,1.2);}
+  paint(c,"M8 -80 Q20 -68 8 -56",null,"#e6b765",2);paint(c,"M8 -80 L8 -56 M2 -68 H18",null,ivory,1);
+  c.restore();
+}
+function arrow(c,points,p,w,cols=["#d6843111","#e4a64eb5","#ffde91","#fff4c2"]){
+  if(p<.015)return;
+  const route=spline(points),L=route.getLength()*p,head=min(L*.65,w*1.85),end=p*(1-head/L),b=route.getPointAt(p),a=route.getPointAt(0),path=new Path2D();
+  const edge=(q,o)=>{const v=route.getPointAt(q),d=route.getTangentAt(q);path.lineTo(v.x-d.y*o,v.y+d.x*o);};
+  path.moveTo(a.x,a.y);for(let i=0;i<=28;i++)edge(end*i/28,w*(.12+.4*i/28));
+  edge(end,head*.58);path.lineTo(b.x,b.y);edge(end,-head*.58);for(let i=28;i>=0;i--)edge(end*i/28,-w*(.12+.4*i/28));path.closePath();
+  c.save();c.globalAlpha*=ease(0,.2,p);shadow(c,6,4);paint(c,path,gradient(c,a.x,a.y,b.x,b.y,...cols),"#2a120a",1.6);c.restore();
+}
+function halo(c,x,y,r,col,a){if(a<=.01)return;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+"00");c.save();c.globalAlpha*=a;c.globalCompositeOperation="lighter";oval(c,x,y,r,r,g);c.restore();}
+function dust(c,x,y,t,a,seed,w=120){const r=createRng(seed);for(let i=0;i<16;i++){const q=(t*.55+r())%1,u=(r()-.5)*w,v=(r()-.5)*w*.4;oval(c,x+u,y+v-q*34,13+q*30,8+q*17,`rgba(222,190,150,${.2*(1-q)*a})`);}}
+function tag(st,text,x,y,z,col,a=1,size=34){
+  const c=st.ctx;c.save();c.translate(x,y);c.scale(1/z,1/z);c.globalAlpha*=a;
+  c.font=`900 ${size}px ${CINZEL}`;const w=c.measureText(text).width+48;
+  c.save();shadow(c,8,4);c.beginPath();c.roundRect(-w/2,-size*.86,w,size*1.72,8);c.fillStyle=gradient(c,0,-size,0,size,col[2],col[1],col[0]);c.fill();c.restore();
+  c.strokeStyle="#f0d28c";c.lineWidth=2.2;c.stroke();
+  st.drawText(text,0,2,{align:"center",baseline:"middle",family:CINZEL,weight:900,size,role:"tag",color:ivory,strokeColor:"#100604",strokeWidth:4});c.restore();
+}
+// Pergament
+function vellum(W,H,seed){
+  const c=surface(W+40,H+40);c.translate(W/2+20,H/2+20);const w=W/2,h=H/2;
+  const p=etch([[-w,-h],[-w*.4,-h+5],[w*.4,-h-4],[w,-h],[w-5,0],[w,h],[w*.4,h-5],[-w*.4,h+4],[-w,h],[-w+6,0],[-w,-h]],seed,.2);
+  paint(c,p,gradient(c,0,-h,0,h,"#a98a68","#e2d0ae","#dcc7a2","#b4936c"),ink,5);
+  c.save();c.clip(p);const r=createRng(seed);for(let i=0;i<W*H*.02;i++){c.fillStyle=r()<.5?"#33130226":"#fff3d42e";c.fillRect(r()*W-w,r()*H-h,2+r()*6,r()*3);}
+  paint(c,p,null,"#4a240f66",26);c.restore();paint(c,p,null,"#5a3216",2.4);return c.canvas;
+}
+const scroll=vellum(820,310,773),strip=vellum(560,150,341);
+
+// ---------- Sahnalar ----------
+const K=LL(39.03,39.6),SV=LL(37.02,39.75),QY=LL(35.49,38.72),AN=LL(32.86,39.93),BR=LL(29.06,40.19);
+const route=[K,[LL(38,39.9)[0],LL(38,39.9)[1]],SV,[LL(36,39.1)[0],LL(36,39.1)[1]],QY,[LL(34.6,38.95)[0],LL(34.6,38.95)[1]],LL(33.75,39.3)];
+const routeCurve=spline(route);
+function world(st,i,u,t,z){
+  const c=st.ctx;
+  if(i===1){
+    city(st,"BURSA",...BR,z,{alpha:ease(.35,.7,u),size:32});city(st,"ANQARA",...AN,z,{alpha:ease(.35,.7,u),size:32});
+  }else if(i===2){
+    const p=ease(1.45,1.8,u),pulse=.5+.5*sin(t*7);
+    halo(c,K[0],K[1]-8,120,"#ffb84acc",p*(.55+.45*pulse));
+    if(p>0)for(let k=0;k<2;k++){const q=(u*.9+k*.5)%1;oval(c,K[0],K[1],30+q*80,18+q*48,null,`rgba(255,226,140,${(1-q)*.8*p})`,3);}
+    city(st,"KAMOH",...K,z,{fort:true,size:46});city(st,"SIVOS",...SV,z,{size:30});
+  }else if(i===3){
+    const p=ease(.9,4.1,u);
+    c.save();c.setLineDash([9,8]);c.globalAlpha=.55;paint(c,new Path2D("M"+routeCurve.getPoints(80).map(q=>q.x+" "+q.y).join("L")),null,ivory,2.4);c.restore();
+    arrow(c,route,p,19);
+    city(st,"SIVOS",...SV,z,{size:32,dy:-64,alpha:1-ease(4.2,4.7,u)});city(st,"QAYSARIYA",...QY,z,{size:32});
+    halo(c,AN[0],AN[1]-8,110,"#ffb84acc",ease(2.9,3.4,u)*(.6+.4*sin(t*6)));
+    city(st,"ANQARA",...AN,z,{size:46,dy:-78,alpha:ease(2.9,3.3,u)});
+    const h=routeCurve.getPointAt(max(.02,p));
+    dust(c,h.x+36,h.y+6,t,1,4,80);
+    for(let k=2;k>=0;k--){const q=routeCurve.getPointAt(max(0,p-.03-k*.05));cohort(c,q.x+8,q.y+6,.52,true,-.05);}
+    standard(c,h.x+22,h.y-4,.56,true,t);
+  }
+}
+// Jang maydoni koordinatalari: Amir Temur pastda, Boyazid tepada. Boyazidning chap qanoti tomoshabinga o'ngda.
+function battle(st,i,u,t,z){
+  const c=st.ctx,S=1.62;
+  const OT=[[385,815],[565,780],[750,765],[935,780],[1115,815]],TM=[[385,1235],[565,1262],[750,1272],[935,1262],[1115,1235]];
+  if(i===4){
+    const a=1-ease(0,.9,u),show=k=>ease(k,k+.3,u);
+    OT.forEach(([x,y],k)=>{cohort(c,x,y-a*90-46,S,false);cohort(c,x+6,y-a*90,S,false);});
+    standard(c,745,790-a*90,1.02,false,t);
+    TM.forEach(([x,y],k)=>{const g=k===4?show(.7)-show(1.35):k===0?show(1.6)-show(2.4):0;
+      halo(c,x,y,170,"#6fc4e8aa",g);cohort(c,x,y+a*90,S,true);cohort(c,x+6,y+a*90+46,S,true);});
+    standard(c,745,1325+a*90,1.0,true,t);
+    const e=show(2.45);
+    for(let k=0;k<3;k++){const x=570+k*180;halo(c,x,1130,150,"#ffcf7a99",e*(1-ease(3.6,4.2,u)));elephant(c,x-6,1140+a*70-e*12*abs(sin(t*3+k)),1.22+.14*e,t,k===0?-1:1);}
+    tag(st,"BOYAZID QO‘SHINI",750,610-a*90,z,green,show(.25),30);
+    tag(st,"MIRONSHOH",1060,1376,z,blue,show(.68),34);tag(st,"SHOHRUX",440,1376,z,blue,show(1.6),34);
+    tag(st,"FILLAR",750,1000,z,["#3b1d0a","#8a531c","#c78b3a"],e,32);
+  }else if(i===5){
+    const hit=1.95,go=ease(.1,hit,u),br=ease(hit,3.4,u),m=ease(2.75,4.5,u);
+    OT.forEach(([x,y],k)=>{
+      const f=k===4?br:k===3?br*.45:0,push=k===2||k===1?m*22:0;
+      for(const o of [-46,0])cohort(c,x+f*(70+o*2)+(o?0:6),y+o-f*(120+(o?70:0))-push,S,false,f*(o?.9:-.5),1-.75*ease(.55,1,f));
+    });
+    standard(c,745,790-m*22,1.02,false,t);
+    TM.forEach(([x,y],k)=>{const q=k===4?go:k===2?m:0,yy=y-q*(k===4?300:350);cohort(c,x,yy,S,true);cohort(c,x+6,yy+46,S,true);});
+    c.save();c.globalAlpha=.94;
+    arrow(c,[[1165,1240],[1205,1100],[1175,960],[1118,838]],ease(.05,hit,u),38);
+    arrow(c,[[750,1230],[736,1100],[750,970],[750,842]],m,40);c.restore();
+    for(const k of [0,2])elephant(c,570+k*180-6,1150,1.22,t,k===0?-1:1);
+    standard(c,1130,1270-go*300,.9,true,t);standard(c,745,1325-m*350,.95,true,t);
+    const flash=exp(-(((u-hit)/.16)**2));halo(c,1115,830,260,"#ffe2a0ff",flash);
+    dust(c,1115,830,t,ease(1.6,2.1,u),5,260);dust(c,750,880,t,ease(3.9,4.4,u),6,190);
+    tag(st,"ABU BAKR MIRZO",985,1030,z,blue,ease(.15,.4,u)*(1-ease(2.5,2.7,u)),32);
+    tag(st,"MUHAMMAD SULTON",750,1046,z,blue,ease(2.75,3,u),32);
+  }else{
+    const close=ease(0,1.35,u),fall=ease(1.78,2.25,u),cx=750,cy=760,R=lerp(450,226,close);
+    for(let k=0;k<7;k++){const a=-PI/2+(k-3)*.42,f=ease(-.4,1.5,u);cohort(c,cx+cos(a)*(150+f*560),cy-20+sin(a)*(90+f*520),1.1,false,(k-3)*.2,1-ease(.3,.95,f));}
+    c.save();c.globalAlpha=.65*close;oval(c,cx,cy,R-68,(R-68)*.72,null,"#ffe39a",5);c.restore();
+    halo(c,cx,cy,260,"#ffb95a88",close*.8);
+    const back=[],front=[];
+    for(let k=0;k<12;k++){const a=TAU*k/12+u*.1;(sin(a)<0?back:front).push(a);}
+    const put=a=>cohort(c,cx+R*cos(a),cy+R*.72*sin(a),1.22,true,cos(a)*sin(a)*.25);
+    back.forEach(put);
+    cohort(c,cx,cy+8,1.0,false,0,1-fall*.7);standard(c,cx-4,cy+6,1.12,false,t,fall*1.32,1);
+    dust(c,cx,cy+40,t,1,7,330);front.forEach(put);
+    standard(c,cx+R*.72,cy-R*.36,.62,true,t);standard(c,cx-R*.9,cy-R*.3,.62,true,t);
+  }
+}
+function lens(st,a=1){
+  const c=st.ctx;c.save();c.globalAlpha=a;c.scale(st.W,st.H);
+  let g=c.createRadialGradient(.5,.48,.2,.5,.48,.72);for(const [p,q] of [[0,0],[.45,.06],[.7,.34],[.88,.72],[1,.95]])g.addColorStop(p,`rgba(0,0,0,${q})`);
+  c.fillStyle=g;c.fillRect(0,0,1,1);
+  g=c.createLinearGradient(0,0,0,1);for(const [p,q] of [[0,.95],[.08,.55],[.24,.1],[.66,0],[.78,.4],[1,.95]])g.addColorStop(p,`rgba(0,0,0,${q})`);
+  c.fillStyle=g;c.fillRect(0,0,1,1);c.restore();
+}
+function veil(st,a){const c=st.ctx;c.save();c.globalAlpha=a;c.fillStyle="#0a0403";c.fillRect(0,0,st.W,st.H);c.restore();}
+function bolt(c,x0,y0,x1,y1,seed,w,a){
+  if(a<=.01)return;const r=createRng(seed),p=new Path2D();p.moveTo(x0,y0);const n=11,pts=[];
+  for(let i=1;i<=n;i++){const u=i/n,x=lerp(x0,x1,u)+(i<n?(r()-.5)*150:0),y=lerp(y0,y1,u);p.lineTo(x,y);pts.push([x,y]);}
+  for(const i of [2,5,7]){const [x,y]=pts[i];p.moveTo(x,y);const d=r()<.5?-1:1;p.lineTo(x+d*70,y+60);p.lineTo(x+d*95,y+150);}
+  c.save();c.globalAlpha=a;c.lineJoin="miter";c.globalCompositeOperation="lighter";c.shadowColor="#a9d8ff";c.shadowBlur=50;paint(c,p,null,"#6fb4ff88",w*3);paint(c,p,null,"#fffef0",w);c.restore();
+}
+stage.start((t,st)=>{
+  const {scene,index:i,localT:u,progress}=resolveScene(t,shots),c=st.ctx,[x0,y0,z0,x1,y1,z1]=scene.cam;
+  const move=.3*progress+.7*ease(0,1,progress),z=z0*(z1/z0)**move,x=lerp(x0,x1,move),y=lerp(y0,y1,move);
+  c.fillStyle="#070604";c.fillRect(0,0,st.W,st.H);
+  const shake=exp(-(((t-28.62)/.22)**2))*12+exp(-(((t-33.12)/.2)**2))*10+exp(-(((t-8.68)/.18)**2))*12;
+  st.useCamera({x:x-st.W/2,y:y-st.H/2,zoom:z,t,shake},()=>{
+    if(scene.field){c.drawImage(field,0,0);battle(st,i,u,t,z);return;}
+    c.drawImage(map,0,0);
+    const ot=[.75,ease(.1,1.0,u),.9,.9,0,0,0,.6,ease(.2,1.2,u)*(1-ease(2.7,3.6,u)),.55][i],tm=[.6,.35,.95,.95,0,0,0,.6,.5,.55][i];
+    c.save();c.globalAlpha=ot;c.drawImage(washOttoman,0,0);c.globalAlpha=tm;c.drawImage(washTimur,0,0);c.restore();
+    world(st,i,u,t,z);
+  });
+  const breathe=1+.012*sin(t*1.7);
+  if(i===0){
+    veil(st,.42);lens(st);
+    const s=lerp(2.38,2.56,progress)*breathe,p=ease(2.9,4.35,t),cy=812;
+    halo(c,540,cy-40,560,"#c9a24a55",.8);
+    commander(st,"BOYAZID",540,cy,s);
+    if(p>0)chain(c,540,cy-20,lerp(560,402,p),lerp(470,318,p),p,0,1.5);
+    const e=ease(2.45,3.0,t);if(e>0)commander(st,"AMIR TEMUR",lerp(1360,762,e),1194,1.22);
+    headline(st,["SULTON ASIRGA","TUSHDI"],t,-1,4.72);
+    headline(st,["AMIR TEMUR UNI","NIMA QILDI?"],t,4.72,6.62);
+  }else if(i===1){
+    lens(st);const d=8.64;
+    bolt(c,700,-20,560,800,5,9,exp(-(((t-d-.06)/.13)**2)));bolt(c,330,-20,520,790,8,7,exp(-(((t-d-.24)/.1)**2)));
+    commander(st,"BOYAZID",540,1112,1.52*breathe);
+    const f=exp(-(((t-d-.05)/.1)**2))*.6;if(f>.01){c.save();c.globalAlpha=f;c.fillStyle="#dcebff";c.fillRect(0,0,st.W,st.H);c.restore();}
+    headline(st,["BOYAZID YILDIRIM"],t,6.7,8.6,310,78);headline(st,["YILDIRIM =","CHAQMOQ"],t,8.62,1e9,330);
+    note(st,"Chegaralar taxminiy");
+  }else if(i===2){
+    lens(st);
+    commander(st,"BOYAZID",288,1186,1.16*breathe);commander(st,"AMIR TEMUR",792,1186,1.16*breathe);
+    const a=ease(.05,.4,u);c.save();c.globalAlpha=a;c.translate(540,400-(1-a)*50);shadow(c,16,8);c.drawImage(scroll,-430,-175);c.restore();
+    const T=(s,yy,on,size,col="#3a1408")=>{const q=ease(on,on+.22,t);if(q>0)st.drawText(s,540-(1-q)*26,yy,{size,weight:900,family:CINZEL,align:"center",baseline:"middle",alpha:q,color:col,role:"scroll",maxWidth:740});};
+    T("AMIR TEMUR TALABI",306,9.45,46,"#7a1d14");T("1. KAMOH QAL’ASI",396,10.88,54);T("2. QORA YUSUF XONADONI",486,12.2,54);
+    const q=ease(15.0,15.12,t);if(q>0){c.save();c.translate(540,690);c.rotate(-.09);const k=1+.7*(1-q);c.scale(k,k);c.globalAlpha=q;
+      c.beginPath();c.roundRect(-300,-66,600,132,12);c.fillStyle="#fbeccbea";c.fill();c.lineWidth=9;c.strokeStyle="#a3150f";c.stroke();c.lineWidth=3;c.strokeRect(-284,-50,568,100);
+      st.drawText("RAD ETILDI",0,4,{size:78,weight:900,family:CINZEL,align:"center",baseline:"middle",color:"#a3150f",role:"stamp",maxWidth:530});c.restore();}
+  }else if(i===3){
+    lens(st);
+    const a=ease(15.85,16.15,t);c.save();c.globalAlpha=a;c.translate(540,318);const k=1+.12*(1-a);c.scale(k,k);shadow(c,14,7);c.drawImage(strip,-300,-95);c.restore();
+    st.drawText("1402-YIL",540,320,{size:84,weight:900,family:CINZEL,align:"center",baseline:"middle",alpha:a,color:"#4a170b",role:"year",letterSpacing:3});
+    const chip=(s,yy,on)=>{const q=ease(on,on+.2,t);if(q>.01)tag(st,s,540-(1-q)*60,yy,1,["#2a0a08","#6b1a17","#a3352a"],q,48);};
+    chip("YO‘L UZOQ",1190,20.3);chip("OTLAR ORIQ",1290,21.1);
+    note(st,"Chegaralar taxminiy");
+  }else if(scene.field){
+    lens(st,.8);
+    if(i===4){headline(st,["SAFLAR TIZILDI"],t,22.35,1e9,300,74);}
+    if(i===5){headline(st,["CHAP QANOT","SINDI!"],t,28.6,31.1,330);}
+    if(i===6){headline(st,["QURSHOV!"],t,31.5,33.0,320,104);headline(st,["SULTON ASIR"],t,33.05,1e9,320,92);}
+    note(st,"Sxematik tasvir");
+  }else if(i===7){
+    veil(st,.4);lens(st);
+    const s=2.36*breathe,cy=840,b=clamp((t-36.24)/1.5),rb=clamp((t-37.1)/.75);
+    halo(c,540,cy-40,580,"#e0b45a66",.6+.4*rb);
+    commander(st,"BOYAZID",540,cy,s,{robe:rb});
+    if(b<1)chain(c,540,cy-20,402,318,1,b,1.5);
+    halo(c,540,cy+60,460,"#ffe9a0aa",exp(-(((t-37.6)/.4)**2)));
+    headline(st,["SHOMIY YOZADI:"],t,33.85,36.15,310,78);headline(st,["BANDI","YECHILDI"],t,36.2,37.08,330);headline(st,["SHOHONA TO‘N","KIYDIRILDI"],t,37.1,1e9,330);
+    note(st,"Manba: Nizomiddin Shomiy, “Zafarnoma”");
+  }else if(i===8){
+    const sad=ease(41.4,42.9,t);veil(st,.1+.42*sad);lens(st);
+    halo(c,540,900,560,"#e0b45a66",1-sad);
+    commander(st,"BOYAZID",540,930+sad*14,lerp(1.95,1.86,sad)*breathe,{robe:1,dim:sad>.5,filter:sad>.01?`grayscale(${sad}) brightness(${1-.42*sad})`:null});
+    headline(st,["MAQOMINI","QAYTARMOQCHI EDI"],t,39.3,41.5,330,76);headline(st,["ULGURMADI:","SULTON VAFOT ETDI"],t,41.6,1e9,330,76);
+    note(st,"Manba: Nizomiddin Shomiy, “Zafarnoma”");
+  }else{
+    veil(st,.45);lens(st);
+    [[0,250,840,1.16],[2,830,840,1.16],[1,540,900,1.5]].forEach(([k,xx,yy,s],j)=>{const q=ease(44.1+j*.16,44.5+j*.16,t);
+      commander(st,"",xx,yy+(1-q)*160+7*sin(t*2+j*2),s,{im:mystery[k],alpha:q});
+      if(q>.6)st.drawText("?",xx,yy+75*s+7*sin(t*2+j*2),{size:52*s,weight:900,family:CINZEL,align:"center",baseline:"middle",color:"#ffd877",strokeColor:"#120706",strokeWidth:8,role:"mark"});});
+    headline(st,["KEYINGI","SARKARDA KIM?"],t,44.15,1e9,350);
+    const pill=(s,yy,on,col)=>{const q=ease(on,on+.18,t);if(q>.01)tag(st,s,540,yy,1/(1+.14*(1-q)+.02*sin(t*6)),col,q,46);};
+    pill("IZOHLARDA YOZING",1186,46.72,blue);pill("OBUNA BO‘LING",1296,47.95,["#4a1206","#a3301b","#e0633a"]);
+  }
+  captions(st,t);
+  // Sahna almashganda qisqa qorayish
+  for(const s of shots.slice(1)){const q=1-abs(t-s.start)/.12;if(q>0)veil(st,q*.75);}
+});
+</script>
+</body>
+</html>

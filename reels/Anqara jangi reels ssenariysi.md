@@ -1,6 +1,6 @@
 # Reels ssenariysi: Anqara jangi (1402)
 
-**Oson tarix · Instagram Reels · 9:16 · taxminan 56 soniya**
+**Oson tarix · Instagram Reels · 9:16 · 50 soniya**
 
 ## 1. Uslub
 
@@ -19,13 +19,13 @@ Bu uslublarda jonli odam o'yini yo'q. To'n kiydirish kabi joylar belgi va portre
 Quyidagi matnni to'liq nusxalang. Qavs ichidagi inglizcha so'zlar ohang belgisi, ular Eleven v3 va v4 modellarida ishlaydi. Boshqa modelda ularni o'chiring, aks holda ovoz ularni o'qib yuboradi.
 
 ```text
-[dramatically] Yevropa qo'shinini tor-mor etgan sulton Amir Temurga asir tushdi. [curious] Temur uni nima qildi?
+[dramatically] Yevropa qo'shinini tor-mor etgan sulton Amir Temurga asir tushdi. [curious] Amir Temur uni nima qildi?
 
 Bu Boyazid Yildirim, ya'ni Chaqmoq.
 
-Temur talab qo'ydi: Kamoh qal'asini ber, Qora Yusuf xonadonini chiqarib yubor. Boyazid ko'nmadi.
+Amir Temur talab qo'ydi: Kamoh qal'asini ber, Qora Yusuf xonadonini chiqarib yubor. Boyazid ko'nmadi.
 
-[serious] 1402-yil, Anqara yaqini. Temur askarlari xavotirda: yo'l uzoq, otlar oriqlagan.
+[serious] 1402-yil, Anqara yaqini. Amir Temur askarlari xavotirda: yo'l uzoq, otlar oriqlagan.
 
 O'ng qanotda Mironshoh, chapda Shohrux. Safda jangovar fillar!
 
@@ -33,38 +33,39 @@ O'ng qanotda Mironshoh, chapda Shohrux. Safda jangovar fillar!
 
 [dramatically] Boyazid qurshovda qolib, asir tushdi.
 
-[softly] Shomiy yozadi: Temur uning bandini yechtirdi, shohona to'n kiydirdi. Hatto eski maqomini qaytarmoqchi edi. Ammo Boyazid kasallikdan vafot etdi.
+[softly] Shomiy yozadi: Amir Temur uning bandini yechtirdi, shohona to'n kiydirdi. Hatto eski maqomini qaytarmoqchi edi. Ammo Boyazid kasallikdan vafot etdi.
 
 [warmly] Keyingi videoda qaysi sarkardani ko'rishni xohlaysiz? Izohlarda yozing va obuna bo'ling!
 ```
 
-- **Ovoz:** "Sarhad Siz - Narrator" (tavsifida tarixiy hujjatli filmlar uchun deyilgan) yoki "Farruh - Confident". Ikkalasini tinglab, birini tanlang.
-- **Yil noto'g'ri o'qilsa:** "1402-yil" o'rniga "bir ming to'rt yuz ikkinchi yil" deb yozing.
-- **Audio 59 soniyadan oshsa:** avval "Safda jangovar fillar!" gapini olib tashlang.
+- **Videodagi ovoz:** "Sarhad Siz - Narrator", Eleven v4, 48,8 soniya.
+- **Qayta yozsangiz va yil noto'g'ri o'qilsa:** "1402-yil" o'rniga "bir ming to'rt yuz ikkinchi yil" deb yozing.
 
-## 3. Sahnalar jadvali
+## 3. Sahnalar jadvali (tayyor videodagi vaqtlar)
 
-Vaqtlar sinov ovozidan olingan. ElevenLabs audiosi tayyor bo'lgach, unga moslanadi.
+Vaqtlar ElevenLabs ovozidagi so'z vaqtlariga mos.
 
 | Vaqt | Kadr | Ekrandagi yozuv | Diktor |
 |---|---|---|---|
-| 0–6,5 | Boyazid portreti yaqindan, atrofida zanjir halqasi yopiladi. Yonidan Temur bayrog'i chiqadi | **SULTON ASIRGA TUSHDI. TEMUR UNI NIMA QILDI?** | Yevropa qo'shinini tor-mor etgan sulton Amir Temurga asir tushdi. Temur uni nima qildi? |
-| 6,5–9,5 | Portret ustidan chaqmoq o'tadi, Usmoniylar yerlari yorishadi | BOYAZID YILDIRIM = "CHAQMOQ" | Bu Boyazid Yildirim, ya'ni Chaqmoq. |
-| 9,5–16,5 | Xarita: Kamoh qal'asi yonadi, ikki sarkarda qarama-qarshi | TALAB: 1. Kamoh qal'asi 2. Qora Yusuf xonadoni → RAD ETILDI | Temur talab qo'ydi: Kamoh qal'asini ber, Qora Yusuf xonadonini chiqarib yubor. Boyazid ko'nmadi. |
-| 16,5–24 | Tilla strelka sharqdan Anqaraga siljiydi, kamera pastga tushadi | 1402-YIL · ANQARA. YO'L UZOQ, OTLAR ORIQ | 1402-yil, Anqara yaqini. Temur askarlari xavotirda: yo'l uzoq, otlar oriqlagan. |
-| 24–29 | Ikki qo'shin saf tortadi, fillar belgisi chiqadi | O'NG: MIRONSHOH · CHAP: SHOHRUX | O'ng qanotda Mironshoh, chapda Shohrux. Safda jangovar fillar! |
-| 29–35,5 | Tilla strelka raqibning chap qanotini yoradi, ikkinchi strelka ergashadi | CHAP QANOT SINDI! | Abu Bakr Mirzo raqibning chap qanotini sindirdi. Muhammad Sulton hamlaga o'tdi. |
-| 35,5–38,5 | Halqa Boyazid bayrog'i atrofida yopiladi, bayroq yiqiladi | QURSHOV. SULTON ASIR | Boyazid qurshovda qolib, asir tushdi. |
-| 38,5–43,5 | Zanjir uziladi, portret ustiga tilla to'n tushadi | BANDI YECHILDI. SHOHONA TO'N | Shomiy yozadi: Temur uning bandini yechtirdi, shohona to'n kiydirdi. |
-| 43,5–49 | Boyazid portreti asta xiralashadi | MAQOMINI QAYTARMOQCHI EDI... ULGURMADI | Hatto eski maqomini qaytarmoqchi edi. Ammo Boyazid kasallikdan vafot etdi. |
-| 49–56 | Uchta qora siluet va so'roq belgisi | KEYINGI SARKARDA KIM? IZOHDA YOZING. OBUNA BO'LING | Keyingi videoda qaysi sarkardani ko'rishni xohlaysiz? Izohlarda yozing va obuna bo'ling! |
+| 0–6,6 | Boyazid portreti, atrofida zanjir yopiladi, Amir Temur portreti chiqadi | SULTON ASIRGA TUSHDI → AMIR TEMUR UNI NIMA QILDI? | Yevropa qo'shinini tor-mor etgan sulton Amir Temurga asir tushdi. Amir Temur uni nima qildi? |
+| 6,6–9,4 | Usmoniylar yerlari yorishadi, chaqmoq uradi | BOYAZID YILDIRIM → YILDIRIM = CHAQMOQ | Bu Boyazid Yildirim, ya'ni Chaqmoq. |
+| 9,4–15,8 | Kamoh qal'asi yonadi, ikki sarkarda yonma-yon | AMIR TEMUR TALABI: 1. Kamoh qal'asi 2. Qora Yusuf xonadoni → RAD ETILDI | Amir Temur talab qo'ydi: Kamoh qal'asini ber, Qora Yusuf xonadonini chiqarib yubor. Boyazid ko'nmadi. |
+| 15,8–22,3 | Yurish: Sivos, Qaysariya, Anqara | 1402-YIL · YO'L UZOQ · OTLAR ORIQ | 1402-yil, Anqara yaqini. Amir Temur askarlari xavotirda: yo'l uzoq, otlar oriqlagan. |
+| 22,3–26,6 | Ikki qo'shin saf tortadi, fillar | SAFLAR TIZILDI · MIRONSHOH · SHOHRUX · FILLAR | O'ng qanotda Mironshoh, chapda Shohrux. Safda jangovar fillar! |
+| 26,6–31,2 | Ikki hamla strelkasi | ABU BAKR MIRZO · CHAP QANOT SINDI! · MUHAMMAD SULTON | Abu Bakr Mirzo raqibning chap qanotini sindirdi. Muhammad Sulton hamlaga o'tdi. |
+| 31,2–33,8 | Halqa yopiladi, yashil bayroq yiqiladi | QURSHOV! → SULTON ASIR | Boyazid qurshovda qolib, asir tushdi. |
+| 33,8–38,7 | Zanjir uziladi, tilla to'n tushadi | SHOMIY YOZADI → BANDI YECHILDI → SHOHONA TO'N KIYDIRILDI | Shomiy yozadi: Amir Temur uning bandini yechtirdi, shohona to'n kiydirdi. |
+| 38,7–44 | Yerlar yorishadi, keyin portret kulrang bo'ladi | MAQOMINI QAYTARMOQCHI EDI → ULGURMADI: SULTON VAFOT ETDI | Hatto eski maqomini qaytarmoqchi edi. Ammo Boyazid kasallikdan vafot etdi. |
+| 44–50 | Uchta sirli sarkarda | KEYINGI SARKARDA KIM? · IZOHLARDA YOZING · OBUNA BO'LING | Keyingi videoda qaysi sarkardani ko'rishni xohlaysiz? Izohlarda yozing va obuna bo'ling! |
 
-- **Ovoz effektlari:** zanjir va chaqmoq o'rnida `sub_drop` hamda `whoosh`, strelkalarda `marker`, "Rad etildi"da `stamp`. Fon: `docu_drone`, diktordan ancha past.
-- **Kichik izoh:** xarita kadrida "Chegaralar taxminiy" yozuvi tursin.
+- **Ovoz:** ElevenLabs, "Sarhad Siz - Narrator", Eleven v4.
+- **Bayroqlar shartli:** Usmoniylarda bir rangli yashil bayroq va ot dumli tug', Amir Temurda uch halqali ko'k bayroq. Zamonaviy Turkiya bayrog'i, yarim oy va yulduz ishlatilmagan.
+- **Yurish yo'li** (Sivos, Qaysariya, Anqara): Shomiy, 328-b.
+- **Xarita:** qirg'oqlar Natural Earth, hududlar historical-basemaps (1400-yil). Chegaralar taxminiy, jang maydoni sxematik.
 
 ## 4. Muqova va post matni
 
-**Muqova:** Boyazid portreti zanjir halqasi ichida, o'rtada "TEMUR ASIR SULTONNI NIMA QILDI?"
+**Muqova:** Boyazid portreti zanjir halqasi ichida, o'rtada "AMIR TEMUR ASIR SULTONNI NIMA QILDI?"
 
 **Post matni:**
 
@@ -92,4 +93,4 @@ Vaqtlar sinov ovozidan olingan. ElevenLabs audiosi tayyor bo'lgach, unga moslana
 - Kun va oy aytilmadi: Shomiyda yo'q, boshqa manbalar esa kelishmaydi.
 - Qo'shin soni aytilmadi: Shomiy aniq son bermaydi.
 - Temir qafas va tatarlarning o'tib ketishi kiritilmadi: ular Shomiyning men o'qigan boblarida (320–350-b.) uchramadi, Ibn Arabshohda bor. Izohlarda shu haqda so'rashlari mumkin.
-- Shomiy Temur saroyiga yaqin muallif, shuning uchun afv sahnasi "Shomiy yozadi" deb berildi.
+- Shomiy Amir Temur saroyiga yaqin muallif, shuning uchun afv sahnasi "Shomiy yozadi" deb berildi.
