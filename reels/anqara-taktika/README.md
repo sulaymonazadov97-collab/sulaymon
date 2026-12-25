@@ -21,3 +21,4 @@
 - `vaqtlar.py`: ovozga pauza qo'shadi, subtitr vaqtlarini suradi
 - `aralash.py`: ovoz, musiqa va effektlarni aralashtiradi
 - `index.html`: 3D sahna. Relyef va miniatyura yordamchilari explainer-video 4.0.0 dan (Crazy Mei, MIT)
+- Muqova: `index.html?muqova=1`
