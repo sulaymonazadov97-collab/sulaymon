@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Yuz mingga yuz ming</title>
+<meta name="claude:search" content="3D jang o‘yini: 100 000 askarga qarshi 100 000 askar. O‘yinchi oltita tayyor taktikadan birini tanlaydi, zaxirani jang paytida kiritadi va kompyuterga qarshi jangni erkin kamera bilan tomosha qiladi. 3D battle simulator, strategy game, medieval steppe armies in turquoise and crimson, in Uzbek.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@600;700&family=Golos+Text:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--tile:#0a3f49;--tile2:#0f5560;--line:#2b7480;--ink:#fff;--soft:#c5dfe1;--we:#12a5b5;--foe:#d13a4e;--gold:#f0cf7e;--head:'El Messiri',Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#e3d6bd;color:var(--ink);font:16px/1.45 'Golos Text',system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;outline:0;cursor:grab}
+canvas:active{cursor:grabbing}canvas:focus-visible{box-shadow:inset 0 0 0 3px var(--gold)}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--head);line-height:1.08;margin:0;font-weight:700}
+p{margin:0}
+button,select{font:inherit;font-weight:500;color:var(--ink);background:var(--tile2);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#15697a}button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:#fff;color:var(--tile);border-color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.go{background:var(--foe);border-color:var(--foe);font-weight:600;padding:0 24px}.go:hover{background:#b52b3f}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--tile);padding:14px max(16px,calc(50vw - 640px)) 16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.push{margin-left:auto}
+#title{position:fixed;left:16px;top:12px;right:16px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;pointer-events:none}
+#title>*{pointer-events:auto}
+#title h1{font-size:clamp(30px,5vw,46px);color:var(--tile)}
+#title p{color:#173f45;font-weight:500;max-width:30em}
+#cards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);gap:8px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px 12px;padding:4px 16px}
+#cards button{display:block;text-align:left;padding:8px 10px 9px;scroll-snap-align:center;font-family:var(--head);font-size:18px;line-height:1.1}
+#cards button[aria-pressed=true]{background:#062a31;color:#fff;border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+#cards svg{display:block;width:100%;height:auto;aspect-ratio:38/26;margin-bottom:4px}
+#info{flex:1 1 380px}#info b{color:var(--gold);font-weight:500}
+label{display:flex;align-items:center;gap:8px}
+#hud{position:fixed;top:0;left:0;right:0;background:var(--tile);padding:8px max(16px,calc(50vw - 640px)) 10px}
+#force{display:grid;grid-template-columns:1fr auto 1fr;gap:4px 14px;align-items:end;font-variant-numeric:tabular-nums}
+#force strong{font:700 clamp(22px,4vw,32px)/1 var(--head)}#force>:nth-child(3){text-align:right}
+#force span{color:var(--soft);font-size:14px}
+.str{height:10px;background:#072c33;display:flex;border-radius:2px;overflow:hidden}.str i{display:block;height:100%;background:var(--we);transition:width .3s}.str.r{justify-content:flex-end}.str.r i{background:var(--foe)}
+#clock{font-size:15px;align-self:center;color:var(--soft)}
+#news{position:fixed;left:16px;top:92px;display:grid;gap:4px;justify-items:start;pointer-events:none}
+#news p{background:#0a3f49e6;padding:4px 10px;border-left:0;border-radius:4px;font-size:14px}
+#news p.foe{background:#9b2437e6}
+#cmd .bar+.bar{margin-top:10px}
+#end{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:16px;background:#062a3180}
+#end>div{background:var(--tile);width:min(760px,100%);padding:clamp(18px,3vw,32px);border-radius:10px}
+#end h2{font-size:clamp(34px,6vw,52px)}
+#why{margin:8px 0 18px;font-size:17px;max-width:60ch}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.duel svg{width:100%;aspect-ratio:38/25;background:#072c33;border-radius:6px;display:block;margin-bottom:6px}
+.duel h3{font-size:20px}.duel p{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+#how{display:grid;gap:7px;margin-bottom:18px;font-size:14px}
+#how div{display:grid;grid-template-columns:minmax(0,1fr) 8.2em minmax(0,1fr);gap:8px;align-items:center;text-align:center}
+#how .n{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}#how .n:first-child{flex-direction:row-reverse}
+#how i{height:14px;background:var(--we);min-width:1px;border-radius:2px;flex:none}#how .n:last-child i{background:var(--foe)}
+#msg{position:fixed;inset:auto 16px 45% 16px;text-align:center;color:var(--tile);font-weight:600;font-size:18px}
+@media(max-width:700px){
+ #title p{display:none}#cards{grid-auto-columns:132px}#cards button{font-size:16px}
+ .sheet{padding-top:10px;padding-bottom:12px}#info{font-size:14.5px;flex-basis:100%}button{padding:0 11px}.go{flex:1}
+ .wide{display:none}#cmd .bar button{flex:1}#cmd .bar{flex-wrap:nowrap}#cmd .bar:last-child{flex-wrap:wrap}#speed{width:100%;margin:0}#force span{display:block}#force>:nth-child(3){display:flex;flex-direction:column-reverse;align-items:flex-end}
+ #end{place-items:start center}#how div{grid-template-columns:minmax(0,1fr) 6.4em minmax(0,1fr)}
+}
+@media(max-height:520px){#cards svg{display:none}#title h1{font-size:26px}#info{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.str i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="3D jang maydoni. Surish: sichqoncha yoki barmoq, burish: o‘ng tugma yoki ikki barmoq."></canvas>
+<header id="title">
+  <div><h1>Yuz mingga yuz ming</h1><p>Raqib safiga qarang, unga mos taktikani tanlang va jangni boshlang.</p></div>
+  <label for="foe"><select id="foe" aria-label="Raqib taktikasi"></select></label>
+</header>
+<p id="msg">3D maydon yuklanmoqda…</p>
+
+<section id="plan" class="sheet" aria-label="Taktika tanlash">
+  <div id="cards" role="group" aria-label="Taktikalar"></div>
+  <div class="bar">
+    <p id="info"></p>
+    <button id="mir" type="button" hidden></button>
+    <button id="peek" type="button">Raqibni ko‘rish</button>
+    <button id="go" class="go" type="button">Jangni boshlash</button>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="force">
+    <div><strong id="nA"></strong> <span id="mA"></span></div><div id="clock"></div><div><span id="mB"></span> <strong id="nB"></strong></div>
+    <div class="str"><i id="bA"></i></div><span></span><div class="str r"><i id="bB"></i></div>
+  </div>
+</div>
+<div id="news" aria-live="polite"></div>
+
+<section id="cmd" class="sheet" aria-label="Jang buyruqlari" hidden>
+  <div class="bar"><span id="resT">Zaxira, 10 000 askar:</span>
+    <button data-res="-1" type="button">Chapga</button><button data-res="0" type="button">Markazga</button><button data-res="1" type="button">O‘ngga</button></div>
+  <div class="bar">
+    <button data-cam="all" type="button">Umumiy</button><button data-cam="top" type="button">Ustdan</button><button data-cam="in" type="button">Jang ichida</button>
+    <span class="push bar" id="speed"><button data-s="0" type="button" aria-label="To‘xtatib turish">Pauza</button><button data-s="1" type="button">1×</button><button data-s="2" type="button">2×</button><button data-s="4" type="button">4×</button><button id="snd" type="button">Ovoz</button></span>
+  </div>
+</section>
+
+<div id="end" role="dialog" aria-modal="true" aria-labelledby="verdict" hidden><div>
+  <h2 id="verdict"></h2><p id="why"></p>
+  <div class="duel" id="duel"></div>
+  <div id="how"></div>
+  <div class="bar"><button id="again" class="go" type="button">Shu raqib bilan qayta</button><button id="fresh" type="button">Yangi raqib</button><button id="look" type="button">Maydonni ko‘rish</button><span id="score" class="push"></span></div>
+</div></div>
+<button id="back" type="button" style="position:fixed;right:16px;bottom:16px" hidden>Natijaga qaytish</button>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="sim.js"></script>
+<script>if (window.THREE) document.write('<script src="ekran.js"><\/script>')</script>
+<script src="oyin.js"></script>
+</body>
+</html>
